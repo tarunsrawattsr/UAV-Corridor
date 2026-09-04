@@ -58,14 +58,14 @@
     "deficit_cells": 12
   },
   "mc_realizations": 1000,
-  "mc_feasible_gue_points": 329351,
-  "mc_feasible_uav_points": 6902,
-  "mc_deficit_gue_points": 170649,
-  "mc_deficit_uav_points": 5098,
-  "mc_mean_feasible_gue_mbps": 10.282709780128949,
-  "mc_mean_feasible_uav_mbps": 10.237014266450453,
-  "mc_mean_deficit_gue_mbps": 5.193999780323219,
-  "mc_mean_deficit_uav_mbps": 6.215711221259009,
+  "mc_feasible_gue_points": 327818,
+  "mc_feasible_uav_points": 6972,
+  "mc_deficit_gue_points": 172182,
+  "mc_deficit_uav_points": 5028,
+  "mc_mean_feasible_gue_mbps": 10.309325246433884,
+  "mc_mean_feasible_uav_mbps": 10.236092694648855,
+  "mc_mean_deficit_gue_mbps": 5.190741582785881,
+  "mc_mean_deficit_uav_mbps": 6.213739182729134,
   "delay_sweep_ms": [
     5,
     10,
@@ -87,28 +87,116 @@
     100.0,
     100.0,
     100.0,
-    99.833,
-    99.917,
+    100.0,
     100.0,
     99.833,
     99.917,
-    99.417,
-    99.667
+    99.583,
+    99.667,
+    99.75
   ],
   "uav_unsatisfied_pct_optimized": [
-    53.833,
-    47.583,
-    45.667,
+    48.583,
+    48.0,
+    46.417,
+    48.917,
+    44.083,
+    44.917,
+    38.833,
+    42.667,
     44.417,
-    47.917,
-    43.417,
-    43.583,
-    37.833,
-    42.0,
-    43.75,
-    40.917,
-    32.0
+    41.583,
+    32.667,
+    36.75
   ],
+  "uav_unsatisfied_pct_by_regime_baseline": {
+    "all": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      99.833,
+      99.917,
+      99.583,
+      99.667,
+      99.75
+    ],
+    "scarcity": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      99.75,
+      100.0
+    ],
+    "relative_abundance": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      99.6,
+      99.8,
+      99.0,
+      99.4,
+      99.4
+    ]
+  },
+  "uav_unsatisfied_pct_by_regime_optimized": {
+    "all": [
+      48.583,
+      48.0,
+      46.417,
+      48.917,
+      44.083,
+      44.917,
+      38.833,
+      42.667,
+      44.417,
+      41.583,
+      32.667,
+      36.75
+    ],
+    "scarcity": [
+      98.0,
+      93.0,
+      89.0,
+      85.0,
+      82.0,
+      80.0,
+      67.0,
+      70.0,
+      69.0,
+      65.0,
+      51.0,
+      63.0
+    ],
+    "relative_abundance": [
+      37.0,
+      39.0,
+      39.0,
+      47.0,
+      39.0,
+      42.0,
+      39.0,
+      44.0,
+      46.0,
+      43.0,
+      37.0,
+      36.0
+    ]
+  },
   "alloc_regime_results": {
     "feasible": {
       "cells": 22,
@@ -140,43 +228,43 @@
       "label": "$F_b > N_b$, $N_b \\leq F_b/2$ (Talmud scarcity)",
       "representative_cell": {
         "bs_id": 12,
-        "F_b": 2407.0,
+        "F_b": 808.0,
         "gue": 1,
         "uav": 4
       },
       "cdf_points": {
-        "gue": 6574,
-        "uav": 2006
+        "gue": 6540,
+        "uav": 2025
       },
-      "mean_gue_rate_mbps": 3.4753296428059195,
-      "mean_uav_rate_mbps": 4.875184272034465,
-      "median_uav_rate_mbps": 4.992719923384056,
-      "claims_satisfied_pct": 41.482,
+      "mean_gue_rate_mbps": 3.5494594730028135,
+      "mean_uav_rate_mbps": 4.872676555185094,
+      "median_uav_rate_mbps": 4.99249890839066,
+      "claims_satisfied_pct": 41.471,
       "full_claim_pct": 0.0,
-      "prb_share_pct": 26.033,
+      "prb_share_pct": 25.986,
       "meet_rmin_pct": 0.0,
-      "n_uav_samples": 2006
+      "n_uav_samples": 2025
     },
     "relative_abundance": {
       "label": "$F_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)",
       "representative_cell": {
         "bs_id": 12,
-        "F_b": 292.0,
+        "F_b": 286.0,
         "gue": 1,
         "uav": 4
       },
       "cdf_points": {
-        "gue": 164075,
-        "uav": 3092
+        "gue": 165642,
+        "uav": 3003
       },
-      "mean_gue_rate_mbps": 5.2628618097855915,
-      "mean_uav_rate_mbps": 7.085406260115553,
-      "median_uav_rate_mbps": 7.071452982764268,
-      "claims_satisfied_pct": 82.006,
+      "mean_gue_rate_mbps": 5.255543897404041,
+      "mean_uav_rate_mbps": 7.118052143360731,
+      "median_uav_rate_mbps": 7.18143587089352,
+      "claims_satisfied_pct": 82.216,
       "full_claim_pct": 0.0,
-      "prb_share_pct": 6.813,
+      "prb_share_pct": 6.567,
       "meet_rmin_pct": 0.0,
-      "n_uav_samples": 3092
+      "n_uav_samples": 3003
     }
   },
   "tilt_deg_min": -16.0,

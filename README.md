@@ -86,10 +86,10 @@ in the deficit regime `F_b > N_b`, where the weighted-Talmud rule activates.
 | `fig8_alloc_regimes.png` | Algorithm 2 allocation regimes at `θ*` (water-filling vs weighted-Talmud scarcity/relative-abundance) |
 | `fig9_scarcity_cdf.png` | Scenario (A) `F_b > N_b`, `N_b ≤ F_b/2` (Talmud scarcity) — CDF of GUE/UAV throughput |
 | `fig10_scarcity_prb_allocation.png` | Scenario (A) — per-cell claim / half-claim / allocated PRBs (rep. cell, `λ*`) |
-| `fig11_scarcity_uav_allocation.png` | Scenario (A) — % UAV allocation stats (claim satisfied, full claim, PRB share, meeting `R_min^u`) |
+| `fig11_scarcity_uav_unsatisfied_vs_delay.png` | Scenario (A) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, scarcity-regime UAVs) |
 | `fig12_relative_abundance_cdf.png` | Scenario (B) `F_b > N_b`, `N_b > F_b/2` (Talmud relative-abundance) — CDF of GUE/UAV throughput |
 | `fig13_relative_abundance_prb_allocation.png` | Scenario (B) — per-cell claim / half-claim / allocated PRBs (rep. cell, `μ*`) |
-| `fig14_relative_abundance_uav_allocation.png` | Scenario (B) — % UAV allocation stats |
+| `fig14_relative_abundance_uav_allocation.png` | Scenario (B) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, rel.-abundance UAVs) |
 
 ### Requested deficit scenarios (Figs 9–14, one figure set per scenario)
 
@@ -99,7 +99,7 @@ in the deficit regime `F_b > N_b`, where the weighted-Talmud rule activates.
 | (B) Talmud relative-abundance | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | 5.26 Mbps | 7.09 Mbps | 82.0% | 0% | 0% |
 
 Each scenario gets its own CDF (figs 9/12), PRB-allocation (figs 10/13) and
-UAV-percentage (figs 11/14) figure over 1000 channel realizations.
+UAV-unsatisfaction-vs-delay (figs 11/14, same style as Fig 7) figure.
 Scenario (A) can satisfy only ~41.5% of UAV claims — the scarcity phase
 `x_e = min(c_e/2, λω_e)` (Eq. 33) caps every user at half its claim; the
 representative cell has `F_b = 2407`, `λ* = 128.5`. Scenario (B) satisfies
@@ -107,6 +107,12 @@ representative cell has `F_b = 2407`, `λ* = 128.5`. Scenario (B) satisfies
 `F_b = 292`, `μ* = 5.829`, yet in **both** cases 0% of UAVs reach `R_min^u`
 because the Talmud rule spreads the deficit proportionally instead of
 protecting the corridor constraint.
+
+Fig 11/14 use the same axes as Fig 7 (% UAVs below `R_min^u` vs `D_cell`,
+θ=0 baseline vs Algorithm 3) but count only the UAVs whose serving cells
+belong to the given regime (scarcity / relative-abundance) at the reference
+point `θ*, D_cell`, so the scenario membership stays fixed across the delay
+sweep.
 
 ### Allocation regimes (Fig 8)
 

@@ -459,19 +459,40 @@ for r in regime_order:
 # minimum PRB reservation N_b^GUE,min (Eq. 14 -> Eq. 15); the tilt stage
 # (Eqs. 22-25) does not depend on it.  So we keep the optimized tilts
 # theta* and re-evaluate claims + Algorithm 2 for every deadline.
+# The same sweep is restricted to each PRB regime (Fig 11: scarcity,
+# Fig 14: relative abundance), i.e. only UAVs in cells whose F_b falls
+# in that regime are counted.
 print("\nSweeping cell-delay deadline (UAV unsatisfaction) ...")
 DELAY_SWEEP_MS = [5, 10, 20, 30, 40, 50, 60, 80, 100, 125, 150, 200]
 N_DELAY_REAL = 100
 theta0 = {bs.ID: 0.0 for bs in umac.basestations}
 theta_star = {bs.ID: bs.theta for bs in umac.basestations}
 
+DELAY_REGIMES = ["all", "scarcity", "relative_abundance"]
 
-def uav_unsatisfied_pct(theta_map, delay_s):
-    """% of UAVs whose achieved downlink rate < R_min^u at theta, D_cell."""
+
+def _regime_of(demand):
+    if demand <= PRB_COUNT:
+        return "feasible"
+    if PRB_COUNT <= demand / 2.0:
+        return "scarcity"
+    return "relative_abundance"
+
+
+def uav_unsatisfied_stats(theta_map, delay_s):
+    """% of UAVs below R_min^u at theta, D_cell, overall and per regime.
+
+    "Per regime" uses the FIXED scenario UAV sets assigned at the reference
+    point (theta*, D_cell): each UAV belongs to the regime its serving cell
+    falls in for a majority of reference realizations.  The delay sweep then
+    evaluates exactly those UAVs, so the baseline and optimized curves are
+    comparable and the scenario membership cannot flip between delay points.
+    """
     for bs in umac.basestations:
         bs.theta = theta_map[bs.ID]
         bs.delay = delay_s
-    fail, total = 0, 0
+    fail = {r: 0 for r in DELAY_REGIMES}
+    total = {r: 0 for r in DELAY_REGIMES}
     for _ in range(N_DELAY_REAL):
         umac.refresh_channels()
         umac.associate_all()
@@ -481,24 +502,91 @@ def uav_unsatisfied_pct(theta_map, delay_s):
             prballocation(bs=bs, model=umac, network=model)
             for u in bs.userassociated:
                 if u.usertype != "GroundUser":
-                    total += 1
-                    rate = u.prb * PRB_BANDWIDTH * model.spectralefficiency(bs, u)
-                    if rate < UAV_MIN_DOWNLINK_RATE:
-                        fail += 1
-    return 100.0 * fail / max(total, 1)
+                    rate = (u.prb * PRB_BANDWIDTH
+                            * model.spectralefficiency(bs, u))
+                    for r in ("all", "scarcity", "relative_abundance"):
+                        if r == "all" or id(u) in scenario_uav_ids[r]:
+                            total[r] += 1
+                            if rate < UAV_MIN_DOWNLINK_RATE:
+                                fail[r] += 1
+    return {r: 100.0 * fail[r] / max(total[r], 1) for r in DELAY_REGIMES}
 
 
-unsat_baseline = [uav_unsatisfied_pct(theta0, d / 1e3) for d in DELAY_SWEEP_MS]
-unsat_optimized = [uav_unsatisfied_pct(theta_star, d / 1e3)
-                   for d in DELAY_SWEEP_MS]
+# --- Assign each UAV to a scenario at the reference point (theta*, D_CELL) ---
+# (reference: optimized tilts, D_cell = D_CELL; majority vote over draws)
+for bs in umac.basestations:
+    bs.theta = theta_star[bs.ID]
+    bs.delay = D_CELL
+uav_regime_count = {}
+for _ in range(N_DELAY_REAL):
+    umac.refresh_channels()
+    umac.associate_all()
+    umac.compute_all_sinr()
+    set_claims(umac=umac, model=model)
+    for bs in umac.basestations:
+        reg = _regime_of(model.prbdemand(bs))
+        for u in bs.userassociated:
+            if u.usertype != "GroundUser":
+                cnt = uav_regime_count.setdefault(
+                    id(u), {"feasible": 0, "scarcity": 0,
+                            "relative_abundance": 0})
+                cnt[reg] += 1
+scenario_uav_ids = {"scarcity": set(), "relative_abundance": set()}
+for u in uavs:
+    cnt = uav_regime_count.get(id(u), {})
+    if not cnt:
+        continue
+    # deficit regime wins ties over feasible; scarcity wins over relative
+    best = max(cnt, key=lambda k: (cnt[k] * 10 + 5 if k == "scarcity"
+                                   else cnt[k] * 10 + 3
+                                   if k == "relative_abundance"
+                                   else cnt[k]))
+    if best in scenario_uav_ids:
+        scenario_uav_ids[best].add(id(u))
+print(f"Scenario UAV membership at reference point: "
+      f"scarcity={len(scenario_uav_ids['scarcity'])}, "
+      f"relative_abundance={len(scenario_uav_ids['relative_abundance'])}")
+
+
+stat_baseline = [uav_unsatisfied_stats(theta0, d / 1e3)
+                 for d in DELAY_SWEEP_MS]
+stat_optimized = [uav_unsatisfied_stats(theta_star, d / 1e3)
+                  for d in DELAY_SWEEP_MS]
+unsat_baseline = [s["all"] for s in stat_baseline]
+unsat_optimized = [s["all"] for s in stat_optimized]
 
 for bs in umac.basestations:           # restore optimized configuration
     bs.theta = theta_star[bs.ID]
     bs.delay = D_CELL
 
-# ----------------------------------------------------------------------
-# Scenario demonstration: fresh channel drawings at theta*
-# ----------------------------------------------------------------------
+
+def plot_unsatisfaction_vs_delay(ax, base_vals, opt_vals, title):
+    """Fig-7 style: % UAVs below R_min^u vs delay deadline (D_cell)."""
+    ax.plot(DELAY_SWEEP_MS, base_vals, "s--", color="tab:gray",
+            linewidth=2, label=r"$\theta=0$ (baseline)")
+    ax.plot(DELAY_SWEEP_MS, opt_vals, "o-", color="tab:blue",
+            linewidth=2, label=r"Algorithm 3 ($\theta^*$)")
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.set_xlabel(r"Delay deadline $D_{cell}$ (ms) — max delay a UAV can afford")
+    ax.set_ylabel(r"UAVs below $R_{min}^u$ (%)")
+    ax.set_title(title)
+    ax.set_xticks(DELAY_SWEEP_MS)
+    ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8)
+    ax.set_ylim(-2, 102)
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+
+fig, ax = plt.subplots(figsize=(8, 5))
+plot_unsatisfaction_vs_delay(
+    ax, unsat_baseline, unsat_optimized,
+    f"Unsatisfied UAVs vs cell delay deadline "
+    f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
+    f"{N_DELAY_REAL} realizations per point)")
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"),
+            dpi=150)
+plt.close(fig)
 # The regime of a cell (feasible vs Talmudic relative-abundance) depends on
 # the channel draw through the claims; a given draw usually places the only
 # mixed cell (BS 12: 1 GUE + 4 UAVs) in ONE regime.  We therefore search
@@ -721,14 +809,10 @@ for r in scen_order:
         dpi=150)
     plt.close(fig)
 
-# ---- fig {base+2}: individual UAV percentage allocation per scenario -----
-metrics = [
-    ("claims_satisfied_pct",
-     r"UAV claim allocated $(\Sigma n_a/\Sigma n_a^{\min})$"),
-    ("full_claim_pct", r"UAVs receiving full claim"),
-    ("prb_share_pct", r"Share of PRBs allocated to UAVs"),
-    ("meet_rmin_pct", r"UAVs meeting $R_{min}^u$"),
-]
+# ---- fig {base+2}: UAV unsatisfaction vs delay deadline (Fig-7 style) ----
+# Same chart as Fig 7 (y = % UAVs below R_min^u, x = delay deadline,
+# gray dashed = theta=0, blue solid = Algorithm 3), but counting only the
+# UAVs attached to cells in that scenario's PRB regime.
 scen_uav_metrics = {}
 for r in scen_order:
     su = scen_uav[r]
@@ -744,25 +828,19 @@ for r in scen_order:
         "n_uav_samples": su["n_uav"],
     }
 for r in scen_order:
-    m = scen_uav_metrics[r]
-    vals = [m[k] for k, _ in metrics]
-    fig, ax = plt.subplots(figsize=(9, 5))
-    xpos = np.arange(len(metrics))
-    ax.bar(xpos, vals, 0.5, color="tab:orange", edgecolor="black")
-    for j, v in enumerate(vals):
-        ax.text(xpos[j], v + 1.5, f"{v:.1f}%", ha="center", fontsize=10)
-    ax.set_xticks(xpos)
-    ax.set_xticklabels([m[1] for m in metrics], fontsize=9)
-    ax.set_ylabel("Percentage (%)")
-    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
-                 f"UAV allocation statistics "
-                 f"({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
-    ax.set_ylim(0, 112)
-    ax.grid(axis="y", linestyle="--", alpha=0.5)
+    base_vals = [s[r] for s in stat_baseline]
+    opt_vals = [s[r] for s in stat_optimized]
+    fig, ax = plt.subplots(figsize=(8, 5))
+    plot_unsatisfaction_vs_delay(
+        ax, base_vals, opt_vals,
+        f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
+        f"Unsatisfied UAVs vs cell delay deadline "
+        f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
+        f"{N_DELAY_REAL} realizations per point)")
     fig.tight_layout()
     fig.savefig(os.path.join(
         RESULTS_DIR,
-        f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_allocation.png"),
+        f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png"),
         dpi=150)
     plt.close(fig)
 
@@ -804,7 +882,7 @@ for r in scen_order:
           f"meet Rmin={s['meet_rmin_pct']:.1f}%")
     print(f"      figures: fig{fig_base}_{SCEN_PREFIX[r]}_cdf.png, "
           f"fig{fig_base+1}_{SCEN_PREFIX[r]}_prb_allocation.png, "
-          f"fig{fig_base+2}_{SCEN_PREFIX[r]}_uav_allocation.png")
+          f"fig{fig_base+2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png")
 
 # ======================================================================
 # 4. Summary
@@ -837,6 +915,14 @@ summary = {
     "delay_sweep_realizations": N_DELAY_REAL,
     "uav_unsatisfied_pct_baseline": [round(v, 3) for v in unsat_baseline],
     "uav_unsatisfied_pct_optimized": [round(v, 3) for v in unsat_optimized],
+    "uav_unsatisfied_pct_by_regime_baseline": {
+        r: [round(v, 3) for v in [s[r] for s in stat_baseline]]
+        for r in DELAY_REGIMES
+    },
+    "uav_unsatisfied_pct_by_regime_optimized": {
+        r: [round(v, 3) for v in [s[r] for s in stat_optimized]]
+        for r in DELAY_REGIMES
+    },
     "alloc_regime_results": {
         r: {k: (round(v, 3) if isinstance(v, float) else v)
             for k, v in regime_results[r].items()}
