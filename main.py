@@ -504,7 +504,7 @@ for bs in umac.basestations:           # restore optimized configuration
 # mixed cell (BS 12: 1 GUE + 4 UAVs) in ONE regime.  We therefore search
 # each scenario independently and snapshot its representative cell's PRB
 # data as soon as a suitable draw is found.
-scen_order = ["feasible", "relative_abundance"]
+scen_order = ["scarcity", "relative_abundance"]
 scen_data = {}   # scenario -> snapshot of its representative cell
 
 
@@ -639,50 +639,62 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
 
 # ======================================================================
-# 5. Scenario demonstration (Figs 9-11)
-#    A: F_b <= N_b - water-filling (Eqs. 30-31)
-#    B: F_b > N_b, N_b > F_b/2 - weighted-Talmud relative abundance (Eq. 34)
+# 5. Scenario demonstration (individual figures per scenario)
+#    A) F_b > N_b, N_b <= F_b/2 : weighted-Talmud scarcity       (Eq. 33)
+#    B) F_b > N_b, N_b > F_b/2  : weighted-Talmud relative abundance (Eq. 34)
+#    Each scenario gets its own CDF, PRB-allocation and UAV-percentage
+#    figure (figs 9-11 for scarcity, figs 12-14 for relative abundance).
 # ======================================================================
 SCEN_NICE = {
-    "feasible": ("A", r"F$_b \leq N_b$ (water-filling)"),
-    "relative_abundance": ("B", r"F$_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)"),
+    "scarcity": ("A", r"$F_b > N_b$, $N_b \leq F_b/2$ (Talmud scarcity)"),
+    "relative_abundance": ("B", r"$F_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)"),
+}
+SCEN_PREFIX = {
+    "scarcity": "scarcity",
+    "relative_abundance": "relative_abundance",
+}
+SCEN_FIG_BASE = {
+    "scarcity": 9,               # fig9 cdf, fig10 prb, fig11 uav
+    "relative_abundance": 12,    # fig12 cdf, fig13 prb, fig14 uav
 }
 
-# ---- Fig 9: per-scenario throughput CDFs --------------------------------
-fig, axes = plt.subplots(1, 2, figsize=(13, 5))
-for ax, r in zip(axes, scen_order):
-    for utype, color, ls in [("GroundUser", "tab:blue", "--"),
-                             ("UAV", "tab:red", "-")]:
+# ---- fig {base}: individual throughput CDF per scenario ------------------
+for r in scen_order:
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for utype, color, ls, nm in [("GroundUser", "tab:blue", "--", "GUE"),
+                                 ("UAV", "tab:red", "-", "UAV")]:
         data = scen_rates[r][utype]
         if data:
             x, y = empirical_cdf(data)
-            xm = np.asarray(x) / 1e6
-            ax.plot(xm, y, color=color, linestyle=ls, linewidth=2,
-                    label=f"{utype}")
+            ax.plot(np.asarray(x) / 1e6, y, color=color, linestyle=ls,
+                    linewidth=2, label=nm)
     ax.set_xlabel("User downlink throughput (Mbps)")
     ax.set_ylabel("CDF")
-    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}")
+    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
+                 f"CDF of downlink throughput "
+                 f"({MONTE_CARLO_REALIZATIONS} channel realizations)",
+                 fontsize=10)
     ax.grid(alpha=0.3)
     ax.legend()
     ax.set_xlim(left=0)
     all_data = np.concatenate([scen_rates[r]["GroundUser"],
                                scen_rates[r]["UAV"]]) / 1e6
     ax.set_xlim(0, np.percentile(all_data, 99.5) * 1.15)
-fig.suptitle("Scenario CDFs of downlink throughput "
-             f"({MONTE_CARLO_REALIZATIONS} channel realizations)", fontsize=12)
-fig.tight_layout(rect=[0, 0, 1, 0.94])
-fig.savefig(os.path.join(RESULTS_DIR, "fig9_scenarios_cdf.png"), dpi=150)
-plt.close(fig)
+    fig.tight_layout()
+    fig.savefig(os.path.join(
+        RESULTS_DIR,
+        f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
+    plt.close(fig)
 
-# ---- Fig 10: per-scenario PRB allocation (representative cell) ----------
-fig, axes = plt.subplots(1, 2, figsize=(13, 5))
-for ax, r in zip(axes, scen_order):
+# ---- fig {base+1}: individual PRB allocation per scenario -----------------
+for r in scen_order:
     d = scen_data[r]
     claims = np.array(d["claims"])
     half = np.array(d["half"])
     alloc = np.array(d["alloc"])
     xidx = np.arange(len(claims))
     wdt = 0.30
+    fig, ax = plt.subplots(figsize=(10, 5))
     ax.bar(xidx - wdt, claims, wdt, label="Claim $c_e$",
            color="skyblue", edgecolor="black")
     ax.bar(xidx, half, wdt, label="Half-claim $c_e/2$",
@@ -695,21 +707,21 @@ for ax, r in zip(axes, scen_order):
                    if "lambda" in params
                    else fr", $\mu^*$={params['mu']:.3f}"))
     ax.set_xticks(xidx)
-    ax.set_xticklabels(d["labels"],
-                       rotation=30 if len(d["labels"]) > 8 else 0, fontsize=7)
+    ax.set_xticklabels(d["labels"], rotation=30 if len(d["labels"]) > 8 else 0,
+                       fontsize=7)
     ax.set_ylabel("PRBs")
     ax.set_title(f"({SCEN_NICE[r][0]}) BS {d['bs_id']}: {SCEN_NICE[r][1]}\n"
-                 f"$F_b$={d['F_b']:.0f}, $N_b$={PRB_COUNT}{extra}", fontsize=9)
-    ax.legend(fontsize=7, loc="upper right")
+                 f"$F_b$={d['F_b']:.0f}, $N_b$={PRB_COUNT}{extra}", fontsize=10)
+    ax.legend(fontsize=8, loc="upper right")
     ax.grid(axis="y", alpha=0.3)
-fig.suptitle("Per-cell PRB allocation for each scenario (Algorithm 2)",
-             fontsize=12)
-fig.tight_layout(rect=[0, 0, 1, 0.92])
-fig.savefig(os.path.join(RESULTS_DIR, "fig10_scenarios_prb_allocation.png"),
-            dpi=150)
-plt.close(fig)
+    fig.tight_layout()
+    fig.savefig(os.path.join(
+        RESULTS_DIR,
+        f"fig{SCEN_FIG_BASE[r] + 1}_{SCEN_PREFIX[r]}_prb_allocation.png"),
+        dpi=150)
+    plt.close(fig)
 
-# ---- Fig 11: UAV allocation percentages per scenario ---------------------
+# ---- fig {base+2}: individual UAV percentage allocation per scenario -----
 metrics = [
     ("claims_satisfied_pct",
      r"UAV claim allocated $(\Sigma n_a/\Sigma n_a^{\min})$"),
@@ -731,30 +743,28 @@ for r in scen_order:
                           if su["n_uav"] else 0.0),
         "n_uav_samples": su["n_uav"],
     }
-fig, ax = plt.subplots(figsize=(10, 5))
-xpos = np.arange(len(metrics))
-wdt = 0.36
-colors_scen = {"feasible": "tab:blue", "relative_abundance": "tab:orange"}
-for i, r in enumerate(scen_order):
-    vals = [scen_uav_metrics[r][m] for m, _ in metrics]
-    ax.bar(xpos + (i - 0.5) * wdt, vals, wdt,
-           label=f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}",
-           color=colors_scen[r], edgecolor="black")
+for r in scen_order:
+    m = scen_uav_metrics[r]
+    vals = [m[k] for k, _ in metrics]
+    fig, ax = plt.subplots(figsize=(9, 5))
+    xpos = np.arange(len(metrics))
+    ax.bar(xpos, vals, 0.5, color="tab:orange", edgecolor="black")
     for j, v in enumerate(vals):
-        ax.text(xpos[j] + (i - 0.5) * wdt, v + 1.5, f"{v:.1f}%",
-                ha="center", fontsize=8)
-ax.set_xticks(xpos)
-ax.set_xticklabels([m[1] for m in metrics], fontsize=9)
-ax.set_ylabel("Percentage (%)")
-ax.set_title(f"UAV allocation statistics per scenario "
-             f"({MONTE_CARLO_REALIZATIONS} realizations)")
-ax.set_ylim(0, 112)
-ax.grid(axis="y", linestyle="--", alpha=0.5)
-ax.legend(fontsize=8)
-fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig11_scenarios_uav_allocation.png"),
-            dpi=150)
-plt.close(fig)
+        ax.text(xpos[j], v + 1.5, f"{v:.1f}%", ha="center", fontsize=10)
+    ax.set_xticks(xpos)
+    ax.set_xticklabels([m[1] for m in metrics], fontsize=9)
+    ax.set_ylabel("Percentage (%)")
+    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
+                 f"UAV allocation statistics "
+                 f"({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
+    ax.set_ylim(0, 112)
+    ax.grid(axis="y", linestyle="--", alpha=0.5)
+    fig.tight_layout()
+    fig.savefig(os.path.join(
+        RESULTS_DIR,
+        f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_allocation.png"),
+        dpi=150)
+    plt.close(fig)
 
 # Scenario summary for the console and summary.json
 scenario_results = {}
@@ -780,6 +790,7 @@ print("\nScenario demonstration (Algorithm 2 states):")
 for r in scen_order:
     s = scenario_results[r]
     info = s.get("representative_cell") or {}
+    fig_base = SCEN_FIG_BASE[r]
     print(f"  ({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}")
     if info:
         print(f"      representative cell BS {info['bs_id']}: "
@@ -791,6 +802,9 @@ for r in scen_order:
           f"full claim={s['full_claim_pct']:.1f}% | "
           f"PRB share={s['prb_share_pct']:.1f}% | "
           f"meet Rmin={s['meet_rmin_pct']:.1f}%")
+    print(f"      figures: fig{fig_base}_{SCEN_PREFIX[r]}_cdf.png, "
+          f"fig{fig_base+1}_{SCEN_PREFIX[r]}_prb_allocation.png, "
+          f"fig{fig_base+2}_{SCEN_PREFIX[r]}_uav_allocation.png")
 
 # ======================================================================
 # 4. Summary
