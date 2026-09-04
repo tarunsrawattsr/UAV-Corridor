@@ -84,6 +84,25 @@ in the deficit regime `F_b > N_b`, where the weighted-Talmud rule activates.
 | `fig6_baseline_vs_optimized.png` | θ = 0 baseline vs Algorithm 3 |
 | `fig7_uav_unsatisfied_vs_delay.png` | % UAVs below `R_min^u` vs cell delay deadline `D_cell` |
 | `fig8_alloc_regimes.png` | Algorithm 2 allocation regimes at `θ*` (water-filling vs weighted-Talmud scarcity/relative-abundance) |
+| `fig9_scenarios_cdf.png` | CDFs for the two requested scenarios: (A) `F_b ≤ N_b` water-filling, (B) `F_b > N_b` relative-abundance (GUE vs UAV) |
+| `fig10_scenarios_prb_allocation.png` | Representative per-cell PRB allocation (claim / half-claim / allocated) for scenarios A and B |
+| `fig11_scenarios_uav_allocation.png` | % UAV allocation stats per scenario: claim satisfied, full claim, PRB share, meeting `R_min^u` |
+
+### Requested scenarios (Figs 9–11)
+
+| Scenario | Criterion | Mean GUE rate | Mean UAV rate | UAV claims satisfied | UAVs meeting `R_min^u` |
+|---|---|---|---|---|---|
+| (A) Water-filling | `F_b ≤ N_b` (Eqs. 30–31) | 10.28 Mbps | 10.24 Mbps | 100% | 100% |
+| (B) Talmud relative-abundance | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | 5.26 Mbps | 7.09 Mbps | 82% | 0% |
+
+Fig 9 shows the per-type (GUE/UAV) throughput CDF for each scenario over 1000
+channel realizations; Fig 10 shows the per-cell claim vs half-claim vs
+allocated PRBs for one representative cell (BS 12) of each scenario, with
+the water level `ν*`/`μ*`; Fig 11 compares the four UAV percentage metrics
+between the two scenarios.  Fig 11 illustrates that scenario (B) can meet
+~82% of UAV claims in absolute PRB terms yet **0%** of UAVs achieve `R_min^u`
+because the Talmud rule splits the deficit across all users rather than
+protecting the corridor constraint.
 
 ### Allocation regimes (Fig 8)
 

@@ -58,14 +58,14 @@
     "deficit_cells": 12
   },
   "mc_realizations": 1000,
-  "mc_feasible_gue_points": 329459,
-  "mc_feasible_uav_points": 6931,
-  "mc_deficit_gue_points": 170541,
-  "mc_deficit_uav_points": 5069,
-  "mc_mean_feasible_gue_mbps": 10.286799440369203,
-  "mc_mean_feasible_uav_mbps": 10.236798699883652,
-  "mc_mean_deficit_gue_mbps": 5.191259630215725,
-  "mc_mean_deficit_uav_mbps": 6.2111318656872445,
+  "mc_feasible_gue_points": 329351,
+  "mc_feasible_uav_points": 6902,
+  "mc_deficit_gue_points": 170649,
+  "mc_deficit_uav_points": 5098,
+  "mc_mean_feasible_gue_mbps": 10.282709780128949,
+  "mc_mean_feasible_uav_mbps": 10.237014266450453,
+  "mc_mean_deficit_gue_mbps": 5.193999780323219,
+  "mc_mean_deficit_uav_mbps": 6.215711221259009,
   "delay_sweep_ms": [
     5,
     10,
@@ -133,6 +133,50 @@
       "mean_gue_rate_mbps": 5.08,
       "mean_uav_rate_mbps": -0.0,
       "uav_meet_rmin_pct": 0.0
+    }
+  },
+  "scenario_results": {
+    "feasible": {
+      "label": "F$_b \\leq N_b$ (water-filling)",
+      "representative_cell": {
+        "bs_id": 12,
+        "F_b": 193.0,
+        "gue": 1,
+        "uav": 4
+      },
+      "cdf_points": {
+        "gue": 329351,
+        "uav": 6902
+      },
+      "mean_gue_rate_mbps": 10.282709780128949,
+      "mean_uav_rate_mbps": 10.237014266450453,
+      "median_uav_rate_mbps": 10.164248000257517,
+      "claims_satisfied_pct": 100.0,
+      "full_claim_pct": 100.0,
+      "prb_share_pct": 4.029,
+      "meet_rmin_pct": 100.0,
+      "n_uav_samples": 6902
+    },
+    "relative_abundance": {
+      "label": "F$_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)",
+      "representative_cell": {
+        "bs_id": 12,
+        "F_b": 292.0,
+        "gue": 1,
+        "uav": 4
+      },
+      "cdf_points": {
+        "gue": 164075,
+        "uav": 3092
+      },
+      "mean_gue_rate_mbps": 5.2628618097855915,
+      "mean_uav_rate_mbps": 7.085406260115553,
+      "median_uav_rate_mbps": 7.071452982764268,
+      "claims_satisfied_pct": 82.006,
+      "full_claim_pct": 0.0,
+      "prb_share_pct": 6.813,
+      "meet_rmin_pct": 0.0,
+      "n_uav_samples": 3092
     }
   },
   "tilt_deg_min": -16.0,

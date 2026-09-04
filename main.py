@@ -267,6 +267,8 @@ plt.close(fig)
 def algo2_scenario(bs):
     """Mirror of Algorithm 2 for one cell -> (x_e, regime, F_b, params)."""
     users = bs.userassociated
+    if not users:
+        return np.zeros(0), "feasible", 0.0, {}
     claims = np.array([max(u.claim, 0.0) for u in users])
     weights = np.array([float(u.priority) for u in users])
     F_b = float(claims.sum())
@@ -494,6 +496,56 @@ for bs in umac.basestations:           # restore optimized configuration
     bs.theta = theta_star[bs.ID]
     bs.delay = D_CELL
 
+# ----------------------------------------------------------------------
+# Scenario demonstration: fresh channel drawings at theta*
+# ----------------------------------------------------------------------
+# The regime of a cell (feasible vs Talmudic relative-abundance) depends on
+# the channel draw through the claims; a given draw usually places the only
+# mixed cell (BS 12: 1 GUE + 4 UAVs) in ONE regime.  We therefore search
+# each scenario independently and snapshot its representative cell's PRB
+# data as soon as a suitable draw is found.
+scen_order = ["feasible", "relative_abundance"]
+scen_data = {}   # scenario -> snapshot of its representative cell
+
+
+def _snapshot_scenario(r, max_draws=120):
+    for _ in range(max_draws):
+        umac.refresh_channels()
+        umac.associate_all()
+        umac.compute_all_sinr()
+        set_claims(umac=umac, model=model)
+        for bs in umac.basestations:
+            prballocation(bs=bs, model=umac, network=model)
+        cands = [bs for bs in umac.basestations
+                 if algo2_scenario(bs)[1] == r and bs.guecount > 0
+                 and bs.usercount > bs.guecount]
+        if not cands:
+            continue
+        bs = max(cands, key=lambda b: b.usercount)
+        _, _, F_b, params = algo2_scenario(bs)
+        users = bs.userassociated
+        return {
+            "bs_id": bs.ID,
+            "F_b": float(F_b),
+            "gue": bs.guecount,
+            "uav": bs.usercount - bs.guecount,
+            "labels": [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
+                       for u in users],
+            "claims": [max(float(u.claim), 0.0) for u in users],
+            "half": [max(float(u.claim), 0.0) / 2.0 for u in users],
+            "alloc": [float(u.prb) for u in users],
+            "params": params,
+        }
+    return None
+
+
+for r in scen_order:
+    scen_data[r] = _snapshot_scenario(r)
+    if scen_data[r] is not None:
+        d = scen_data[r]
+        print(f"Scenario '{r}' representative cell: BS {d['bs_id']} "
+              f"(F_b={d['F_b']:.1f}, {d['gue']} GUEs, {d['uav']} UAVs)")
+
 fig, ax = plt.subplots(figsize=(8, 5))
 ax.plot(DELAY_SWEEP_MS, unsat_baseline, "s--", color="tab:gray",
         linewidth=2, label=r"$\theta=0$ (baseline)")
@@ -517,9 +569,18 @@ plt.close(fig)
 
 # ---- Fig 4: throughput CDF per user type (feasible vs deficit) ----------
 # One CDF per (user type x PRB regime): GUE/UAV x {F_b <= N_b, F_b > N_b}.
+# The same loop also feeds the scenario demonstration (Figs 9-11):
+#   A) F_b <= N_b                        (water-filling, Eqs. 30-31)
+#   B) F_b > N_b, N_b > F_b/2            (weighted-Talmud relative abundance, Eq. 34)
+#   (C) F_b > N_b, N_b <= F_b/2          (Talmud scarcity, Eq. 33 — recorded only)
 print(f"\nMonte-Carlo CDF with {MONTE_CARLO_REALIZATIONS} realizations ...")
 mc_rates = {"feasible": {"GroundUser": [], "UAV": []},
             "deficit": {"GroundUser": [], "UAV": []}}
+scen_rates = {r: {"GroundUser": [], "UAV": []} for r in
+              ["feasible", "scarcity", "relative_abundance"]}
+scen_uav = {r: {"claim_sum": 0.0, "alloc_sum": 0.0, "alloc_total": 0.0,
+                "n_uav": 0, "n_full_claim": 0, "n_meet_rmin": 0}
+            for r in ["feasible", "scarcity", "relative_abundance"]}
 for _ in range(MONTE_CARLO_REALIZATIONS):
     umac.refresh_channels()
     umac.compute_all_sinr()
@@ -527,11 +588,28 @@ for _ in range(MONTE_CARLO_REALIZATIONS):
     for bs in umac.basestations:
         demand = model.prbdemand(bs)
         prballocation(bs=bs, model=umac, network=model)
+        if demand <= PRB_COUNT:
+            reg = "feasible"
+        elif PRB_COUNT <= demand / 2.0:
+            reg = "scarcity"
+        else:
+            reg = "relative_abundance"
         for u in bs.userassociated:
             eta = model.spectralefficiency(bs, u)
             rate = calculate_throughput([u.prb], [eta], PRB_BANDWIDTH)[0]
             bucket = "feasible" if demand <= PRB_COUNT else "deficit"
             mc_rates[bucket][u.usertype].append(rate)
+            scen_rates[reg][u.usertype].append(rate)
+            su = scen_uav[reg]
+            su["alloc_total"] += u.prb
+            if u.usertype != "GroundUser":
+                su["claim_sum"] += u.claim
+                su["alloc_sum"] += u.prb
+                su["n_uav"] += 1
+                if u.prb >= u.claim - 1e-9:
+                    su["n_full_claim"] += 1
+                if rate >= UAV_MIN_DOWNLINK_RATE:
+                    su["n_meet_rmin"] += 1
 
 fig, ax = plt.subplots(figsize=(8, 5))
 cdf_styles = {
@@ -559,6 +637,160 @@ ax.set_xlim(left=0)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
+
+# ======================================================================
+# 5. Scenario demonstration (Figs 9-11)
+#    A: F_b <= N_b - water-filling (Eqs. 30-31)
+#    B: F_b > N_b, N_b > F_b/2 - weighted-Talmud relative abundance (Eq. 34)
+# ======================================================================
+SCEN_NICE = {
+    "feasible": ("A", r"F$_b \leq N_b$ (water-filling)"),
+    "relative_abundance": ("B", r"F$_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)"),
+}
+
+# ---- Fig 9: per-scenario throughput CDFs --------------------------------
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+for ax, r in zip(axes, scen_order):
+    for utype, color, ls in [("GroundUser", "tab:blue", "--"),
+                             ("UAV", "tab:red", "-")]:
+        data = scen_rates[r][utype]
+        if data:
+            x, y = empirical_cdf(data)
+            xm = np.asarray(x) / 1e6
+            ax.plot(xm, y, color=color, linestyle=ls, linewidth=2,
+                    label=f"{utype}")
+    ax.set_xlabel("User downlink throughput (Mbps)")
+    ax.set_ylabel("CDF")
+    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    ax.set_xlim(left=0)
+    all_data = np.concatenate([scen_rates[r]["GroundUser"],
+                               scen_rates[r]["UAV"]]) / 1e6
+    ax.set_xlim(0, np.percentile(all_data, 99.5) * 1.15)
+fig.suptitle("Scenario CDFs of downlink throughput "
+             f"({MONTE_CARLO_REALIZATIONS} channel realizations)", fontsize=12)
+fig.tight_layout(rect=[0, 0, 1, 0.94])
+fig.savefig(os.path.join(RESULTS_DIR, "fig9_scenarios_cdf.png"), dpi=150)
+plt.close(fig)
+
+# ---- Fig 10: per-scenario PRB allocation (representative cell) ----------
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+for ax, r in zip(axes, scen_order):
+    d = scen_data[r]
+    claims = np.array(d["claims"])
+    half = np.array(d["half"])
+    alloc = np.array(d["alloc"])
+    xidx = np.arange(len(claims))
+    wdt = 0.30
+    ax.bar(xidx - wdt, claims, wdt, label="Claim $c_e$",
+           color="skyblue", edgecolor="black")
+    ax.bar(xidx, half, wdt, label="Half-claim $c_e/2$",
+           color="#dddddd", edgecolor="gray", hatch="//")
+    ax.bar(xidx + wdt, alloc, wdt, label="Allocated $n_e$",
+           color="coral", edgecolor="black")
+    params = d["params"]
+    extra = (fr", $\nu^*$={params['nu_star']:.1f}" if "nu_star" in params
+             else (fr", $\lambda^*$={params['lambda']:.3f}"
+                   if "lambda" in params
+                   else fr", $\mu^*$={params['mu']:.3f}"))
+    ax.set_xticks(xidx)
+    ax.set_xticklabels(d["labels"],
+                       rotation=30 if len(d["labels"]) > 8 else 0, fontsize=7)
+    ax.set_ylabel("PRBs")
+    ax.set_title(f"({SCEN_NICE[r][0]}) BS {d['bs_id']}: {SCEN_NICE[r][1]}\n"
+                 f"$F_b$={d['F_b']:.0f}, $N_b$={PRB_COUNT}{extra}", fontsize=9)
+    ax.legend(fontsize=7, loc="upper right")
+    ax.grid(axis="y", alpha=0.3)
+fig.suptitle("Per-cell PRB allocation for each scenario (Algorithm 2)",
+             fontsize=12)
+fig.tight_layout(rect=[0, 0, 1, 0.92])
+fig.savefig(os.path.join(RESULTS_DIR, "fig10_scenarios_prb_allocation.png"),
+            dpi=150)
+plt.close(fig)
+
+# ---- Fig 11: UAV allocation percentages per scenario ---------------------
+metrics = [
+    ("claims_satisfied_pct",
+     r"UAV claim allocated $(\Sigma n_a/\Sigma n_a^{\min})$"),
+    ("full_claim_pct", r"UAVs receiving full claim"),
+    ("prb_share_pct", r"Share of PRBs allocated to UAVs"),
+    ("meet_rmin_pct", r"UAVs meeting $R_{min}^u$"),
+]
+scen_uav_metrics = {}
+for r in scen_order:
+    su = scen_uav[r]
+    scen_uav_metrics[r] = {
+        "claims_satisfied_pct": (100.0 * su["alloc_sum"] / su["claim_sum"]
+                                 if su["claim_sum"] > 0 else 0.0),
+        "full_claim_pct": (100.0 * su["n_full_claim"] / su["n_uav"]
+                           if su["n_uav"] else 0.0),
+        "prb_share_pct": (100.0 * su["alloc_sum"] / su["alloc_total"]
+                          if su["alloc_total"] > 0 else 0.0),
+        "meet_rmin_pct": (100.0 * su["n_meet_rmin"] / su["n_uav"]
+                          if su["n_uav"] else 0.0),
+        "n_uav_samples": su["n_uav"],
+    }
+fig, ax = plt.subplots(figsize=(10, 5))
+xpos = np.arange(len(metrics))
+wdt = 0.36
+colors_scen = {"feasible": "tab:blue", "relative_abundance": "tab:orange"}
+for i, r in enumerate(scen_order):
+    vals = [scen_uav_metrics[r][m] for m, _ in metrics]
+    ax.bar(xpos + (i - 0.5) * wdt, vals, wdt,
+           label=f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}",
+           color=colors_scen[r], edgecolor="black")
+    for j, v in enumerate(vals):
+        ax.text(xpos[j] + (i - 0.5) * wdt, v + 1.5, f"{v:.1f}%",
+                ha="center", fontsize=8)
+ax.set_xticks(xpos)
+ax.set_xticklabels([m[1] for m in metrics], fontsize=9)
+ax.set_ylabel("Percentage (%)")
+ax.set_title(f"UAV allocation statistics per scenario "
+             f"({MONTE_CARLO_REALIZATIONS} realizations)")
+ax.set_ylim(0, 112)
+ax.grid(axis="y", linestyle="--", alpha=0.5)
+ax.legend(fontsize=8)
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig11_scenarios_uav_allocation.png"),
+            dpi=150)
+plt.close(fig)
+
+# Scenario summary for the console and summary.json
+scenario_results = {}
+for r in scen_order:
+    sr = scen_rates[r]
+    m = scen_uav_metrics[r]
+    d = scen_data[r]
+    scenario_results[r] = {
+        "label": SCEN_NICE[r][1],
+        "representative_cell": ({"bs_id": d["bs_id"], "F_b": d["F_b"],
+                                 "gue": d["gue"], "uav": d["uav"]}
+                                if d is not None else None),
+        "cdf_points": {"gue": len(sr["GroundUser"]), "uav": len(sr["UAV"])},
+        "mean_gue_rate_mbps": float(np.mean(sr["GroundUser"]) / 1e6
+                                    if sr["GroundUser"] else 0.0),
+        "mean_uav_rate_mbps": float(np.mean(sr["UAV"]) / 1e6
+                                    if sr["UAV"] else 0.0),
+        "median_uav_rate_mbps": float(np.median(sr["UAV"]) / 1e6
+                                      if sr["UAV"] else 0.0),
+        **{k: round(v, 3) for k, v in m.items()},
+    }
+print("\nScenario demonstration (Algorithm 2 states):")
+for r in scen_order:
+    s = scenario_results[r]
+    info = s.get("representative_cell") or {}
+    print(f"  ({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}")
+    if info:
+        print(f"      representative cell BS {info['bs_id']}: "
+              f"F_b={info['F_b']:.1f}, {info['gue']} GUEs, "
+              f"{info['uav']} UAVs")
+    print(f"      mean rate  GUE={s['mean_gue_rate_mbps']:.2f} Mbps | "
+          f"UAV={s['mean_uav_rate_mbps']:.2f} Mbps")
+    print(f"      UAV claims satisfied={s['claims_satisfied_pct']:.1f}% | "
+          f"full claim={s['full_claim_pct']:.1f}% | "
+          f"PRB share={s['prb_share_pct']:.1f}% | "
+          f"meet Rmin={s['meet_rmin_pct']:.1f}%")
 
 # ======================================================================
 # 4. Summary
@@ -596,6 +828,7 @@ summary = {
             for k, v in regime_results[r].items()}
         for r in regime_order
     },
+    "scenario_results": scenario_results,
     "tilt_deg_min": float(np.min(np.rad2deg([bs.theta for bs in umac.basestations]))),
     "tilt_deg_max": float(np.max(np.rad2deg([bs.theta for bs in umac.basestations]))),
     "tilt_deg_mean": float(np.mean(np.rad2deg([bs.theta for bs in umac.basestations]))),
