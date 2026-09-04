@@ -30,7 +30,7 @@ from classes.user import GroundUser, UAVcorridor, UAV
 from classes.network import Model
 from func.model import UMacro
 from algo.optimization import two_stage_alternating_optimization
-from algo.prb_allocation import prballocation
+from algo.prb_allocation import prballocation, water_filling_level
 
 RESULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -200,6 +200,11 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150)
 plt.close(fig)
 
 # ---- Fig 5: PRB allocation on a representative cell --------------------
+# Algorithm 2: in the feasible regime (F_b <= N_b) the allocation is
+#   n_a*  = n_a^min                        (UAVs, Eq. 27)
+#   n_g*  = max(c_g, nu*)                  (GUEs, Eq. 30)
+# i.e. the leftover budget N_b - F_b is water-filled into GUEs, so a GUE
+# may legitimately receive MORE PRBs than its claim c_g.
 cells = [bs for bs in umac.basestations
          if any(u.usertype == "GroundUser" for u in bs.userassociated)
          and any(u.usertype != "GroundUser" for u in bs.userassociated)]
@@ -209,26 +214,49 @@ target = max(cells, key=lambda bs: (bs.usercount, bs.guecount))
 users = target.userassociated
 labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
           for u in users]
-claims = [max(u.claim, 0.0) for u in users]
-allocated = [float(u.prb) for u in users]
+claims = np.array([max(u.claim, 0.0) for u in users])
+allocated = np.array([float(u.prb) for u in users])
+
+# Water level nu* for the GUE pool (from Eq. 31, same helper as allocator)
+n_a_min = float(sum(u.claim for u in users if u.usertype != "GroundUser"))
+nu_star, _ = water_filling_level(
+    [c for c, u in zip(claims, users) if u.usertype == "GroundUser"],
+    PRB_COUNT - n_a_min)
+# Water-filled top-up (only GUEs receive it; UAVs are capped at n_a^min)
+surplus = np.array([max(a - c, 0.0) for c, a in zip(claims, allocated)])
+
 equal = PRB_COUNT / max(len(users), 1)
 xidx = np.arange(len(users))
 width = 0.28
 fig, ax = plt.subplots(figsize=(10, 5))
 ax.bar(xidx - width, claims, width, label="Claimed PRBs $c_e$",
        color="skyblue", edgecolor="black")
+ax.bar(xidx, surplus, width, bottom=claims,
+       label="Water-filled surplus $n_e-c_e$ (Eq. 30)",
+       color="mediumturquoise", edgecolor="black")
 ax.bar(xidx, allocated, width, label="Allocated PRBs $n_e$",
-       color="coral", edgecolor="black")
+       color="none", edgecolor="coral", linewidth=1.4)
 ax.bar(xidx + width, [equal] * len(users), width,
        label="Equal split $N_b/|U_b|$", color="gold", edgecolor="black")
+# water level line across the GUE slots
+gue_x = [xidx[i] - width for i, u in enumerate(users)
+         if u.usertype == "GroundUser"]
+if gue_x:
+    ax.hlines(nu_star, min(gue_x) - width, max(gue_x) + width,
+              colors="tab:red", linestyles=":", linewidth=2,
+              label=fr"water level $\nu^*$ = {nu_star:.1f}")
 ax.set_xticks(xidx)
 ax.set_xticklabels(labels, rotation=30 if len(labels) > 8 else 0, fontsize=8)
 ax.set_xlabel(f"Users attached to BS {target.ID}")
 ax.set_ylabel("PRBs")
-ax.set_title(f"Per-cell PRB allocation (BS {target.ID}, $N_b$={PRB_COUNT}, "
-             f"$F_b$={model.prbdemand(target):.1f})")
-ax.legend()
+ax.set_title(
+    f"Per-cell PRB allocation (BS {target.ID}, $N_b$={PRB_COUNT}, "
+    f"$F_b$={model.prbdemand(target):.1f})\n"
+    f"feasible regime: $n_g^*=\\max(c_g,\\nu^*)$ (Eq. 30), "
+    f"$n_a^*=n_a^{{\\min}}$ (Eq. 27)", fontsize=10)
+ax.legend(fontsize=8, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
+ax.set_ylim(0, max(allocated.max(), equal, nu_star) * 1.35)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
 plt.close(fig)

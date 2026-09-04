@@ -60,7 +60,7 @@
   "mc_realizations": 1000,
   "mc_feasible_points": 333684,
   "mc_deficit_points": 178316,
-  "mc_mean_feasible_mbps": 10.263782906140428,
+  "mc_mean_feasible_mbps": 10.265702505916224,
   "mc_mean_deficit_mbps": 5.217354963649712,
   "tilt_deg_min": -16.0,
   "tilt_deg_max": 16.0,
