@@ -109,32 +109,6 @@ if TYPE_CHECKING:
 #         for e in range(bs.usercount):
 #             users[e].prb = claim[e] - min(claim[e]/2, optimal_mu/weights[e])
 
-def water_filling_level(gue_claims, N_b_tilde):
-    """Algorithm 2, Regime 1 water-filling — returns (nu*, K*).
-
-    Solves Eqs. (31)/(30): nu* such that sum_g max(c_g, nu*) = N_b_tilde,
-    with K* = max{K : c_(K) <= nu_K} as in Algorithm 2 (c_(K) = K-th
-    smallest GUE claim).
-    """
-    c_sorted = sorted(float(c) for c in gue_claims)
-    G_b = len(c_sorted)
-    if G_b == 0 or N_b_tilde <= 0:
-        return 0.0, 0
-
-    K_star, nu_star = 0, 0.0
-    for k in range(1, G_b + 1):
-        sum_tail = sum(c_sorted[k:])            # sum_{j=K+1}^{G_b} c_(j)
-        nu_k = (N_b_tilde - sum_tail) / k
-        if c_sorted[k - 1] <= nu_k:
-            K_star = k
-            nu_star = nu_k
-    if K_star == 0:
-        # Degenerate case: no claim below any water level
-        nu_star = N_b_tilde / G_b if G_b else 0.0
-        K_star = G_b
-    return nu_star, K_star
-
-
 def prballocation(
     bs: "BaseStation", model: "UMacro", network: "Model"
 ) -> None:
@@ -177,8 +151,30 @@ def prballocation(
 
         if gue_indices:
             gue_claims = [claims[i] for i in gue_indices]
-            nu_star, _ = water_filling_level(gue_claims, N_b_tilde)
-            # Assign x_g <- max(c_g, nu*)  (Eq. 30)
+            # Sort GUE claims: c_{(1)} <= ... <= c_{(G_b)}
+            sorted_gue = sorted(enumerate(gue_claims), key=lambda item: item[1])
+            c_sorted = [val for _, val in sorted_gue]
+            G_b = len(c_sorted)
+
+            # Compute nu_K for K = 1 ... G_b
+            nu = []
+            for k in range(1, G_b + 1):
+                sum_tail = sum(c_sorted[k:])  # sum_{j=K+1}^{G_b} c_{(j)}
+                nu.append((N_b_tilde - sum_tail) / k)
+
+            # K* = max { K : c_{(K)} <= nu_K }
+            K_star = 0
+            for k in range(1, G_b + 1):
+                if c_sorted[k - 1] <= nu[k - 1]:
+                    K_star = k
+
+            if K_star > 0:
+                sum_tail_star = sum(c_sorted[K_star:])
+                nu_star = (N_b_tilde - sum_tail_star) / K_star
+            else:
+                nu_star = 0.0
+
+            # Assign x_g <- max(c_g, nu*)
             for orig_idx, c_g in zip(gue_indices, gue_claims):
                 x[orig_idx] = max(c_g, nu_star)
 

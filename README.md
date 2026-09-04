@@ -71,3 +71,25 @@ Algorithm 3 converges in 6 outer iterations (tilt delta → 0°, association
 switches → 0, PRB delta → 0). Per-user CDF (1000 channel realizations)
 shows the feasible regime `F_b ≤ N_b` achieves ~10.3 Mbps mean vs ~5.2 Mbps
 in the deficit regime `F_b > N_b`, where the weighted-Talmud rule activates.
+
+### Result figures (`results/`)
+
+| File | Content |
+|---|---|
+| `fig1_system_model.png` | Simulated deployment (57 BSs, corridors, users) |
+| `fig2_convergence.png` | Algorithm 3 convergence (tilt / association / PRB) |
+| `fig3_tilts.png` | Optimized vertical tilts per site |
+| `fig4_throughput_cdf.png` | CDF per user type (GUE/UAV) × PRB regime (`F_b ≤ N_b`, `F_b > N_b`) |
+| `fig5_prb_allocation.png` | Per-cell PRB allocation (claims vs allocated vs equal) |
+| `fig6_baseline_vs_optimized.png` | θ = 0 baseline vs Algorithm 3 |
+| `fig7_uav_unsatisfied_vs_delay.png` | % UAVs below `R_min^u` vs cell delay deadline `D_cell` |
+
+### Delay-deadline sweep (Fig 7)
+
+The delay requirement `D_cell` enters the model through the GUE PRB
+reservation `N_b^GUE,min` (Eq. 14 → Eq. 15), which raises the demand `F_b`
+and pushes more cells into the deficit regime where UAV claims are
+under-served. Fig 7 sweeps `D_cell` (keeping the optimized tilts `θ*`)
+and reports the % of UAVs whose achieved rate is below `R_min^u = 10 Mbps`
+for the θ = 0 baseline and Algorithm 3. A stricter (smaller) deadline
+increases UAV unsatisfaction.
