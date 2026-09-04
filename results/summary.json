@@ -109,6 +109,32 @@
     40.917,
     32.0
   ],
+  "alloc_regime_results": {
+    "feasible": {
+      "cells": 22,
+      "mean_F_b": 163.182,
+      "sum_n_over_sum_c_pct": 157.047,
+      "mean_gue_rate_mbps": 11.4,
+      "mean_uav_rate_mbps": 10.181,
+      "uav_meet_rmin_pct": 100.0
+    },
+    "scarcity": {
+      "cells": 2,
+      "mean_F_b": 1415.5,
+      "sum_n_over_sum_c_pct": 19.181,
+      "mean_gue_rate_mbps": 6.873,
+      "mean_uav_rate_mbps": -0.0,
+      "uav_meet_rmin_pct": 0.0
+    },
+    "relative_abundance": {
+      "cells": 10,
+      "mean_F_b": 346.2,
+      "sum_n_over_sum_c_pct": 78.625,
+      "mean_gue_rate_mbps": 5.08,
+      "mean_uav_rate_mbps": -0.0,
+      "uav_meet_rmin_pct": 0.0
+    }
+  },
   "tilt_deg_min": -16.0,
   "tilt_deg_max": 16.0,
   "tilt_deg_mean": -2.997174846308532

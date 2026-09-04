@@ -256,6 +256,202 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig6_baseline_vs_optimized.png"), dpi=150)
 plt.close(fig)
 
+# ---- Fig 8: Algorithm 2 regimes - water-filling vs weighted-Talmud ------
+# Reports the two PRB-allocation regimes defined in the paper and the
+# weighted-Talmud rule: water-filling for F_b <= N_b (Eqs. 30-31), and the
+# weighted Talmud allocation for F_b > N_b (Eqs. 33-34: scarcity when
+# N_b <= F_b/2, relative-abundance otherwise).  prballocation() remains
+# the operative allocator; algo2_scenario() below re-derives the regime
+# and its tuning parameter (nu* / lambda* / mu*) for reporting only.
+
+def algo2_scenario(bs):
+    """Mirror of Algorithm 2 for one cell -> (x_e, regime, F_b, params)."""
+    users = bs.userassociated
+    claims = np.array([max(u.claim, 0.0) for u in users])
+    weights = np.array([float(u.priority) for u in users])
+    F_b = float(claims.sum())
+    N_b = float(umac.prbcount)
+    x = np.zeros(len(users))
+    params = {}
+    if F_b <= N_b:
+        # Regime 1: water-filling (Eqs. 30-31). UAV claims are n_a^min
+        # (Eq. 27) and are granted fully; the leftover is water-filled
+        # into the GUEs up to the common level nu*.
+        is_uav = np.array([u.usertype != "GroundUser" for u in users])
+        n_tilde = N_b - float(claims[is_uav].sum())
+        cg = claims[~is_uav]
+        nu_star = 0.0
+        if len(cg) > 0:
+            cs = np.sort(cg)
+            for k in range(1, len(cs) + 1):
+                nu_k = (n_tilde - cs[k:].sum()) / k
+                if cs[k - 1] <= nu_k:
+                    nu_star = nu_k
+            x[~is_uav] = np.maximum(cg, nu_star)
+            params["nu_star"] = nu_star
+        x[is_uav] = claims[is_uav]
+        regime = "feasible"
+    elif N_b <= F_b / 2.0:
+        # Regime 2a: weighted-Talmud scarcity phase (Eq. 33)
+        hi0 = float(np.max(claims / (2.0 * weights)))
+        lo, hi = 0.0, hi0
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if np.minimum(claims / 2.0, mid * weights).sum() < N_b:
+                lo = mid
+            else:
+                hi = mid
+        lam = 0.5 * (lo + hi)
+        x = np.minimum(claims / 2.0, lam * weights)
+        params["lambda"] = lam
+        regime = "scarcity"
+    else:
+        # Regime 2b: weighted-Talmud relative-abundance phase (Eq. 34)
+        target = F_b - N_b
+        hi0 = float(np.max(claims / (2.0 * weights)))
+        lo, hi = 0.0, hi0
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if np.minimum(claims / 2.0, mid / weights).sum() < target:
+                lo = mid
+            else:
+                hi = mid
+        mu = 0.5 * (lo + hi)
+        x = claims - np.minimum(claims / 2.0, mu / weights)
+        params["mu"] = mu
+        regime = "relative_abundance"
+    return x, regime, F_b, params
+
+regime_order = ["feasible", "scarcity", "relative_abundance"]
+regime_labels = {
+    "feasible": r"$F_b \leq N_b$",
+    "scarcity": r"$F_b > N_b,\; N_b \leq F_b/2$",
+    "relative_abundance": r"$F_b > N_b,\; N_b > F_b/2$",
+}
+
+regime_cells = {r: [] for r in regime_order}
+regime_stats = {r: dict(cells=0, f_sum=0.0, c_sum=0.0,
+                        gue_rate=[], uav_rate=[])
+                for r in regime_order}
+for bs in umac.basestations:
+    if not bs.userassociated:
+        continue
+    _, regime, F_b, _ = algo2_scenario(bs)
+    regime_cells[regime].append(bs)
+    st = regime_stats[regime]
+    st["cells"] += 1
+    st["f_sum"] += F_b
+    st["c_sum"] += float(sum(u.claim for u in bs.userassociated))
+    for u in bs.userassociated:
+        rate = u.prb * PRB_BANDWIDTH * model.spectralefficiency(bs, u)
+        if u.usertype != "GroundUser":
+            st["uav_rate"].append(rate)
+        else:
+            st["gue_rate"].append(rate)
+
+regime_results = {}
+for r in regime_order:
+    st = regime_stats[r]
+    uav_arr = np.array(st["uav_rate"]) if st["uav_rate"] else np.array([-1.0])
+    regime_results[r] = {
+        "cells": st["cells"],
+        "mean_F_b": st["f_sum"] / max(st["cells"], 1),
+        # sum(n_e)/sum(c_e): >100% in the feasible regime because the
+        # water-filling surplus is granted; <100% in the Talmudic
+        # deficit regimes.
+        "sum_n_over_sum_c_pct": (100.0 * sum(u.prb for bs in regime_cells[r]
+                                             for u in bs.userassociated)
+                                 / st["c_sum"] if st["c_sum"] > 0 else 0.0),
+        "mean_gue_rate_mbps": float(np.mean(st["gue_rate"]) / 1e6
+                                    if st["gue_rate"] else 0.0),
+        "mean_uav_rate_mbps": float(np.mean(uav_arr) / 1e6),
+        "uav_meet_rmin_pct": float(
+            100.0 * np.mean(uav_arr >= UAV_MIN_DOWNLINK_RATE)
+            if len(uav_arr) else 0.0),
+    }
+
+# ---- Fig 8: 2x2 panels ------------------------------------------------
+fig, axes = plt.subplots(2, 2, figsize=(13, 9))
+colors = {"feasible": "tab:blue", "scarcity": "tab:red",
+          "relative_abundance": "tab:orange"}
+
+# (a) Regime distribution across cells
+ax = axes[0][0]
+counts = [regime_stats[r]["cells"] for r in regime_order]
+bars = ax.barh(np.arange(len(regime_order))[::-1], counts,
+               color=[colors[r] for r in regime_order], edgecolor="black")
+ax.set_yticks(np.arange(len(regime_order))[::-1])
+ax.set_yticklabels([regime_labels[r] for r in regime_order], fontsize=9)
+ax.set_xlabel("Cells (out of active cells)")
+ax.set_title("(a) Cells per allocation regime at $\\theta^*$")
+for bar, c in zip(bars, counts):
+    ax.text(bar.get_width() + 0.4, bar.get_y() + bar.get_height() / 2,
+            f"{c}", va="center", fontsize=9)
+ax.set_xlim(0, max(counts) * 1.2)
+ax.grid(axis="x", alpha=0.3)
+
+
+def _panel(ax, bs, regime, params, title):
+    users = bs.userassociated
+    labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
+              for u in users]
+    claims = np.array([max(u.claim, 0.0) for u in users])
+    half = claims / 2.0
+    alloc = np.array([float(u.prb) for u in users])
+    xidx = np.arange(len(users))
+    wdt = 0.30
+    ax.bar(xidx - wdt, claims, wdt, label="Claim $c_e$",
+           color="skyblue", edgecolor="black")
+    ax.bar(xidx, half, wdt, label="Half-claim $c_e/2$",
+           color="#dddddd", edgecolor="gray", hatch="//")
+    ax.bar(xidx + wdt, alloc, wdt, label="Allocated $n_e$",
+           color="coral", edgecolor="black")
+    ax.set_xticks(xidx)
+    ax.set_xticklabels(labels, rotation=30 if len(labels) > 8 else 0,
+                       fontsize=7)
+    ax.set_ylabel("PRBs")
+    ax.set_title(title, fontsize=9)
+    ax.legend(fontsize=7, loc="upper right")
+    ax.grid(axis="y", alpha=0.3)
+
+
+# (b) feasible example, (c) scarcity example, (d) relative-abundance
+ex = {}
+for r in regime_order:
+    if regime_cells[r]:
+        ex[r] = max(regime_cells[r], key=lambda b: b.usercount)
+for r, target in [("feasible", "feasible"), ("scarcity", "scarcity"),
+                  ("relative_abundance", "relative_abundance")]:
+    if r not in ex:
+        continue
+    bs = ex[r]
+    _, _, F_b, params = algo2_scenario(bs)
+    extra = ""
+    if "nu_star" in params:
+        extra = fr", $\nu^*$={params['nu_star']:.1f}"
+    elif "lambda" in params:
+        extra = fr", $\lambda^*$={params['lambda']:.3f}"
+    elif "mu" in params:
+        extra = fr", $\mu^*$={params['mu']:.3f}"
+    title = (f"({ 'b' if r == 'feasible' else ('c' if r == 'scarcity' else 'd')}) "
+             + f"{regime_labels[r]} - BS {bs.ID}, "
+             f"$F_b$={F_b:.0f}, $N_b$={PRB_COUNT}{extra}")
+    _panel(axes[0][1] if r == "feasible" else
+           (axes[1][0] if r == "scarcity" else axes[1][1]),
+           bs, r, params, title)
+
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig8_alloc_regimes.png"), dpi=150)
+plt.close(fig)
+
+print("\nAllocation regimes at theta* (Talmudic approach, Algorithm 2):")
+for r in regime_order:
+    st = regime_results[r]
+    print(f"  {regime_labels[r]:34s} cells={st['cells']:3d}  "
+          f"mean F_b={st['mean_F_b']:7.1f}  "
+          f"sum(n_e)/sum(c_e)={st['sum_n_over_sum_c_pct']:6.1f}%  "
+          f"UAV meet Rmin={st['uav_meet_rmin_pct']:5.1f}%")
+
 # ---- Fig 7: % UAVs below R_min vs cell delay deadline --------------------
 # The delay requirement D_cell enters the model only through the GUE
 # minimum PRB reservation N_b^GUE,min (Eq. 14 -> Eq. 15); the tilt stage
@@ -395,6 +591,11 @@ summary = {
     "delay_sweep_realizations": N_DELAY_REAL,
     "uav_unsatisfied_pct_baseline": [round(v, 3) for v in unsat_baseline],
     "uav_unsatisfied_pct_optimized": [round(v, 3) for v in unsat_optimized],
+    "alloc_regime_results": {
+        r: {k: (round(v, 3) if isinstance(v, float) else v)
+            for k, v in regime_results[r].items()}
+        for r in regime_order
+    },
     "tilt_deg_min": float(np.min(np.rad2deg([bs.theta for bs in umac.basestations]))),
     "tilt_deg_max": float(np.max(np.rad2deg([bs.theta for bs in umac.basestations]))),
     "tilt_deg_mean": float(np.mean(np.rad2deg([bs.theta for bs in umac.basestations]))),
@@ -403,10 +604,25 @@ with open(os.path.join(RESULTS_DIR, "summary.json"), "w") as f:
     json.dump(summary, f, indent=2)
 
 print("\n==================== SUMMARY ====================")
-for k, v in summary.items():
-    if isinstance(v, dict):
-        print(f"{k}: { {kk: round(vv, 3) for kk, vv in v.items()} }")
+
+
+def _pp(value, indent=0):
+    pad = " " * indent
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(v, dict):
+                print(f"{pad}{k}:")
+                _pp(v, indent + 2)
+            elif isinstance(v, list):
+                print(f"{pad}{k}: " +
+                      ", ".join(f"{x:.3f}" if isinstance(x, float) else str(x)
+                                for x in v))
+            else:
+                print(f"{pad}{k}: {round(v, 3) if isinstance(v, float) else v}")
     else:
-        print(f"{k:36s}: {v}")
+        print(f"{pad}{round(value, 3) if isinstance(value, float) else value}")
+
+
+_pp(summary)
 print("=================================================")
 print(f"\nFigures saved to: {RESULTS_DIR}")
