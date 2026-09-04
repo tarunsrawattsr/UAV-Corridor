@@ -1,226 +1,317 @@
+"""Urban-macro (UMa) propagation + SINR model, Eq. (6)-(7) of the paper.
+
+The channel follows the paper's Table:
+  - path loss   PL = a_q + b_q * log10(d3D)   (Eq. 6; carrier folded into a_q)
+  - GUEs: NLoS  (a=38.42 dB, b=30)   -- Rayleigh small-scale fading
+  - UAVs: pure LoS (a=34.02 dB, b=22) -- |h|^2 = 1
+  - log-normal shadow fading (6 dB GUE / 4 dB UAV)
+  - directional 3-sector antenna: Amax=14 dBi, theta3dB=10 deg, phi3dB=65 deg
+  - positive vertical tilt = up-tilt (reference paper convention)
+"""
 import numpy as np
 from typing import TYPE_CHECKING
+from config import (
+    A_MAX, TX_POWER_DBM, THETA_3DB, PHI_3DB, BS_HEIGHT,
+    GUE_PATHLOSS_A, GUE_PATHLOSS_B, UAV_PATHLOSS_A, UAV_PATHLOSS_B,
+    GUE_SHADOW_STD, UAV_SHADOW_STD, NOISE_FIGURE,
+    SUB_CARRIER_SPACING, SUB_CARRIERS_PER_PRB, PRB_BANDWIDTH, PRB_COUNT,
+    antenna_pattern_gain, TILT_MIN, TILT_MAX, TILT_INIT,
+)
 
 if TYPE_CHECKING:
-    from classes.bs import BaseStation, UAV, UAVcorridor
+    from classes.bs import BaseStation
+
 
 class UMacro:
 
-    PATHLOSS = {
-        "GroundUser":[39.08, 13.5, 20],
-        "BelowBP":[28, 22, 20],
-        "AboveBP":[40, 28, 20]
-    }
-
-    SHADOW_FADING = {
-        "GroundUser": 6.0,
-        "UAV": 4.0,
-        "Region": 4.0
-    }
-
-    DELAY = {
-        "LoS": 10 ** (-6.955 - (0.0963 * np.log10(3.5))),
-        "NLoS": 10 ** (-6.28 - (0.204 * np.log10(3.5)))
-    }
-
-    CLUSTER = {
-        "LoS": 12,
-        "NLoS": 20
-    }
-
-    speed_of_light = 3.0e8
-    r_tau = 2.3
-    per_cluster_shadowing = 3.0
-    k_factor = None
     rng = np.random.default_rng(seed=42)
-    
+
     def __init__(self):
-        self._subcarriercount = 3300  # 3300 active subcarriers
-        self._subcarrierperprb = 12 # 12 subcarriers per prb
-        self._prbcount = self._subcarriercount // self._subcarrierperprb # 275 prb
-        self._subcarrierspacing = 30e3 # 30kHz subcarrier spacing
-        self._prb_bandwidth = self._subcarrierperprb * self._subcarrierspacing # 360 kHz
-        self._bslist:list["BaseStation"] = []
-        self._corridors:list["UAVcorridor"] = []
+        self._subcarriercount = PRB_COUNT * SUB_CARRIERS_PER_PRB
+        self._subcarrierperprb = SUB_CARRIERS_PER_PRB
+        self._prbcount = PRB_COUNT
+        self._subcarrierspacing = SUB_CARRIER_SPACING
+        self._prb_bandwidth = PRB_BANDWIDTH
+        self._bslist: "list[BaseStation]" = []
+        self._corridors: "list" = []
+        self._users: "list" = []          # all GUEs + UAVs
+        self._tilt_min = TILT_MIN
+        self._tilt_max = TILT_MAX
+        # deterministic receive power constants
+        self._noise_w = 10 ** ((-174 + 10 * np.log10(PRB_BANDWIDTH) + NOISE_FIGURE - 30) / 10)
+
+    # ------------------------------------------------------------------
+    # Accessors
+    # ------------------------------------------------------------------
+    @property
+    def basestations(self) -> "list[BaseStation]":
+        return self._bslist
 
     @property
-    def basestations(self) -> list["BaseStation"]:
-        return self._bslist
+    def corridors(self) -> list:
+        return self._corridors
+
+    @property
+    def users(self) -> list:
+        return self._users
 
     @property
     def prb_bandwidth(self) -> float:
         return self._prb_bandwidth
 
     @property
-    def corridors(self) -> list["UAVcorridor"]:
-        return self._corridors
-
-    @property
     def prbcount(self) -> float:
         return self._prbcount
 
     @property
-    def subcarrierinprb(self) -> float:
-        return self._subcarrierperprb
-
-    @property
-    def totalsubcarriers(self) -> float:
-        return self._subcarriercount
+    def noise_power_w(self) -> float:
+        return self._noise_w
 
     @prbcount.setter
-    def prbcount(self, new_value:int) -> None:
+    def prbcount(self, new_value: int) -> None:
         self._prbcount = new_value
+        self._subcarriercount = new_value * self._subcarrierperprb
 
-    def addcorridor(self, corridor:"UAVcorridor") -> None:
+    def addcorridor(self, corridor) -> None:
         self._corridors.append(corridor)
 
-    def addstation(self, basestation:"BaseStation") -> None:
-        self.basestations.append(basestation)
+    def addstation(self, basestation) -> None:
+        self._bslist.append(basestation)
 
-    def euclidean_distance(self, basestation:"BaseStation", user) -> float:
-        ux, uy  = user.coord
-        bx, by = basestation.location[:2]
-        huser, hbs = user.height, basestation.height
+    def set_users(self, users: list) -> None:
+        self._users = list(users)
 
-        distance = np.sqrt((ux - bx) ** 2 + (uy - by) ** 2 + (huser - hbs) ** 2)
-        return distance
-
-    def pathloss(self, distance:float, freq:float, bs:"BaseStation", user) -> float:
-        los, nlos = 0, 0
-        freq_hz = freq * 1e9
-        bs_heighteff = bs.height - 1.0
-        user_heighteff = user.height - 1.0
-
-        breakingpoint = (4 * bs_heighteff * user_heighteff * freq_hz) / self.speed_of_light
-
-        if distance < 10.0:
-            raise ValueError("Path-loss model is not defined for distance < 10 m.")
-
-        if 10 <=distance <= breakingpoint:
-            af, bf, cf = self.PATHLOSS["BelowBP"]
-            los = af + bf*np.log10(distance) + cf*np.log10(freq)
+    # ------------------------------------------------------------------
+    # Geometry (cached per user-BS pair)
+    # ------------------------------------------------------------------
+    def _register_geometry(self, user) -> None:
+        if user._geom is not None:
+            return
+        bs = self.basestations
+        B = len(bs)
+        x, y = user.coord
+        h = user.height
+        bx = np.array([b.location[0] for b in bs])
+        by = np.array([b.location[1] for b in bs])
+        phi = np.array([b.phi for b in bs])
+        d2 = np.hypot(bx - x, by - y)
+        d3 = np.sqrt(d2 ** 2 + (h - BS_HEIGHT) ** 2)
+        elev = np.arctan2(h - BS_HEIGHT, d2)                       # Eq. (4)
+        az = (np.arctan2(y - by, x - bx) - phi + np.pi) % (2 * np.pi) - np.pi  # Eq. (5)
+        ah = antenna_pattern_gain(az, PHI_3DB)
+        if user.usertype == "GroundUser":
+            a, b = GUE_PATHLOSS_A, GUE_PATHLOSS_B
         else:
-            af, bf, cf = self.PATHLOSS["AboveBP"]
-            los = bf + af*np.log10(distance) + cf*np.log10(freq) - 9*np.log10((breakingpoint ** 2) + ((bs.height - user.height) ** 2))
-        if user.__class__.__name__ == "GroundUser":
-            af, bf, cf = self.PATHLOSS["GroundUser"]
-            nlos = bf + af*np.log10(distance) + cf*np.log10(freq) - 0.6*(user.height - 1.5)
-            nlos = max(los, nlos)
-            return nlos
-        return los
+            a, b = UAV_PATHLOSS_A, UAV_PATHLOSS_B
+        pl = a + b * np.log10(np.maximum(d3, 10.0))                # Eq. (6)
+        user._geom = {
+            "elev": elev, "az": az, "ah": ah, "d2": d2, "d3": d3,
+            "pl": pl, "bx": bx, "by": by, "phi": phi,
+        }
+
+    def _geom_matrix(self):
+        for u in self.users:
+            self._register_geometry(u)
+        elev = np.stack([u._geom["elev"] for u in self.users])
+        ah = np.stack([u._geom["ah"] for u in self.users])
+        pl = np.stack([u._geom["pl"] for u in self.users])
+        return elev, ah, pl
+
+    def refresh_channels(self) -> None:
+        """Draw shadow fading and small-scale fading for every (user, BS) link.
+
+        GUEs: shadow N(0, sigma_G), |h|^2 ~ Exp(1) (Rayleigh).
+        UAVs: shadow N(0, sigma_U), |h|^2 = 1 (pure LoS).
+        """
+        for u in self.users:
+            self._register_geometry(u)
+            B = len(self.basestations)
+            if u.usertype == "GroundUser":
+                shadow = self.rng.normal(0.0, GUE_SHADOW_STD, B)
+                fade = self.rng.exponential(1.0, B)
+            else:
+                shadow = self.rng.normal(0.0, UAV_SHADOW_STD, B)
+                fade = np.ones(B)
+            u._channel = {"shadow": shadow, "fade": fade}
+
+    # ------------------------------------------------------------------
+    # Antenna / RSS / SINR  (vectorised over users x BSs)
+    # ------------------------------------------------------------------
+    def antenna_gain_matrix(self, theta=None) -> np.ndarray:
+        """(U x B) total antenna gain in dB, Eq. (1)."""
+        elev, ah, _ = self._geom_matrix()
+        if theta is None:
+            theta = np.array([b.theta for b in self.basestations])
+        av = antenna_pattern_gain(elev - theta[None, :], THETA_3DB)   # Eq. (2)
+        return A_MAX + av + ah
+
+    def average_rss_matrix(self, theta=None) -> np.ndarray:
+        """(U x B) average received signal strength in dBm (no fading)."""
+        _, _, pl = self._geom_matrix()
+        return TX_POWER_DBM + self.antenna_gain_matrix(theta) - pl
+
+    def serving_index(self, theta=None) -> np.ndarray:
+        """Index of the BS providing the largest average RSS (paper Sec. II.B)."""
+        return np.argmax(self.average_rss_matrix(theta), axis=1)
+
+    def sinr_matrix(self, theta=None) -> np.ndarray:
+        """(U,) SINR in dB for all users, Eq. (7), using cached channels."""
+        elev, _, pl = self._geom_matrix()
+        if theta is None:
+            theta = np.array([b.theta for b in self.basestations])
+        av = antenna_pattern_gain(elev - theta[None, :], THETA_3DB)
+        gain_db = A_MAX + av + np.stack([u._geom["ah"] for u in self.users])
+        sh = np.stack([u._channel["shadow"] for u in self.users])
+        fd = np.stack([u._channel["fade"] for u in self.users])
+        lin = 10 ** ((TX_POWER_DBM - 30 + gain_db + sh - pl) / 10) * fd   # watts
+        k = self.serving_index(theta)
+        sig = lin[np.arange(len(self.users)), k]
+        total = lin.sum(axis=1)
+        sinr_lin = sig / (total - sig + self._noise_w)
+        return 10 * np.log10(np.maximum(sinr_lin, 1e-12))
+
+    def spectral_efficiency_matrix(self, theta=None) -> np.ndarray:
+        """(U,) spectral efficiency  log2(1 + gamma) in bps/Hz."""
+        sinr = 10 ** (self.sinr_matrix(theta) / 10)
+        return np.log2(1.0 + sinr)
+
+    def sinr_for_users(self, users: list, theta=None) -> np.ndarray:
+        """(n,) SINR in dB for a subset of users (interference from all BSs)."""
+        B = len(self.basestations)
+        if theta is None:
+            theta = np.array([b.theta for b in self.basestations])
+        for u in users:
+            self._register_geometry(u)
+            if u._channel is None:
+                self.refresh_channels()
+        elev = np.stack([u._geom["elev"] for u in users])
+        ah = np.stack([u._geom["ah"] for u in users])
+        pl = np.stack([u._geom["pl"] for u in users])
+        av = antenna_pattern_gain(elev - theta[None, :], THETA_3DB)
+        gain = A_MAX + av + ah
+        sh = np.stack([u._channel["shadow"] for u in users])
+        fd = np.stack([u._channel["fade"] for u in users])
+        lin = 10 ** ((TX_POWER_DBM - 30 + gain + sh - pl) / 10) * fd
+        k = np.argmax(TX_POWER_DBM + gain - pl, axis=1)
+        sig = lin[np.arange(len(users)), k]
+        total = lin.sum(axis=1)
+        return 10 * np.log10(np.maximum(sig / (total - sig + self._noise_w), 1e-12))
+
+    def user_elevations(self, users: list, bs) -> np.ndarray:
+        """Elevation angle (rad) of each user w.r.t. the given BS."""
+        idx = self.basestations.index(bs)
+        return np.array([u._geom["elev"][idx] for u in users])
+
+    def sinr_for_serving(self, users: list, bs, theta=None) -> np.ndarray:
+        """(n,) SINR in dB assuming bs serves every user (Algorithm 1).
+
+        Used for the per-cell gradient, where the cell partition U_b is
+        fixed during the inner loop: the signal comes from bs and all other
+        BSs are treated as interferers.
+        """
+        idx = self.basestations.index(bs)
+        if theta is None:
+            theta = np.array([b.theta for b in self.basestations])
+        for u in users:
+            self._register_geometry(u)
+            if u._channel is None:
+                self.refresh_channels()
+        elev = np.stack([u._geom["elev"] for u in users])
+        ah = np.stack([u._geom["ah"] for u in users])
+        pl = np.stack([u._geom["pl"] for u in users])
+        av = antenna_pattern_gain(elev - theta[None, :], THETA_3DB)
+        gain = A_MAX + av + ah
+        sh = np.stack([u._channel["shadow"] for u in users])
+        fd = np.stack([u._channel["fade"] for u in users])
+        lin = 10 ** ((TX_POWER_DBM - 30 + gain + sh - pl) / 10) * fd
+        sig = lin[:, idx]
+        total = lin.sum(axis=1)
+        return 10 * np.log10(np.maximum(sig / (total - sig + self._noise_w), 1e-12))
+
+    # ------------------------------------------------------------------
+    # Association (best average RSS)
+    # ------------------------------------------------------------------
+    def associate_random(self) -> list:
+        """Random initial partition (reference Algorithm 1).
+
+        The reference paper initializes each user with a random base station;
+        the subsequent RSS-based re-association + tilt updates then steer the
+        partition toward the corridor-aware configuration, avoiding the
+        symmetric zero-tilt local optimum.
+        """
+        idx = self.rng.integers(0, len(self.basestations), size=len(self.users))
+        for u, j in zip(self.users, idx):
+            u.associated_with = self.basestations[int(j)]
+        return list(idx)
+
+    def associate_all(self, theta=None) -> list:
+        """Assign every user to the BS of largest average RSS (Eq. 9).
+
+        The associated_with setter transparently moves users between cells,
+        so membership stays consistent without clearing lists (clearing
+        first would drop users whose association is unchanged).
+        """
+        k = self.serving_index(theta)
+        for u, idx in zip(self.users, k):
+            u.associated_with = self.basestations[int(idx)]
+        return list(k)
+
+    def compute_all_sinr(self, theta=None) -> np.ndarray:
+        """Update user.SINR from the current channel snapshot and tilts."""
+        sinr = self.sinr_matrix(theta)
+        for u, s in zip(self.users, sinr):
+            u.SINR = s
+        return sinr
+
+    # ------------------------------------------------------------------
+    # Legacy single-link API (kept for compatibility)
+    # ------------------------------------------------------------------
+    def euclidean_distance(self, basestation, user) -> float:
+        ux, uy = user.coord
+        bx, by = basestation.location[:2]
+        return float(np.sqrt((ux - bx) ** 2 + (uy - by) ** 2
+                             + (user.height - basestation.height) ** 2))
+
+    def pathloss(self, distance: float, freq: float, bs, user) -> float:
+        d3 = max(distance, 10.0)
+        if user.usertype == "GroundUser":
+            a, b = GUE_PATHLOSS_A, GUE_PATHLOSS_B
+        else:
+            a, b = UAV_PATHLOSS_A, UAV_PATHLOSS_B
+        return float(a + b * np.log10(d3))
 
     def shadowfading(self, user) -> float:
-        fading = 0
-        if user.__class__.__name__ == "GroundUser":
-            fading = self.rng.normal(0, self.SHADOW_FADING["GroundUser"])
-        elif user.__class__.__name__ == "UAV":
-            fading = self.rng.normal(0,self.SHADOW_FADING["UAV"])
-        else:
-            fading = self.rng.normal(0, self.SHADOW_FADING["Region"])
-        return fading
+        return float(self.rng.normal(0.0, UAV_SHADOW_STD if user.usertype != "GroundUser"
+                                     else GUE_SHADOW_STD))
 
     def smallscalefading(self, user) -> float:
-        # rng = np.random.default_rng()
-        rng = self.rng
-        rms_delay_spread = self.DELAY["NLoS"] if user.__class__.__name__ == "GroundUser" else self.DELAY["LoS"]
+        if user.usertype == "GroundUser":
+            return float(self.rng.exponential(1.0))
+        return 1.0
 
-        # sigma_tau = rms_delay_spread * 1e-9
-        sigma_tau = rms_delay_spread
+    def largescalegain(self, antenna_gain: float, shadowfading: float,
+                       pathloss: float) -> float:
+        return 10 ** ((antenna_gain + shadowfading - pathloss) / 10)
 
-        X = 0
-        if user.__class__.__name__ == "GroundUser":
-            X = rng.uniform(size=self.CLUSTER["NLoS"])
-        else:
-            X = rng.uniform(size=self.CLUSTER["LoS"])
-        tau_prime = -self.r_tau * sigma_tau * np.log(X)
-        tau = np.sort(tau_prime - np.min(tau_prime))
+    def thermalnoise(self, bandwidth: float) -> float:
+        """bandwidth in MHz -> thermal noise power in W."""
+        noise_dbm = -174 + 10 * np.log10(bandwidth * 1e6) + NOISE_FIGURE
+        return 10 ** ((noise_dbm - 30) / 10)
 
-        Z = 0
-        if user.__class__.__name__ == "GroundUser":            
-            Z = rng.normal(0.0, self.per_cluster_shadowing, size=self.CLUSTER["NLoS"])
-        else:
-            Z = rng.normal(0.0, self.per_cluster_shadowing, size=self.CLUSTER["LoS"])
-        P_prime = np.exp(-tau * (self.r_tau - 1) / (self.r_tau * sigma_tau)) * 10 ** (-Z / 10)
-        if self.k_factor is not None:
-            K = 10 ** (self.k_factor / 10)
-            P_prime[0] /= (K + 1)
-        P = P_prime / np.sum(P_prime)
-
-        g = 0
-        if user.__class__.__name__ == "GroundUser":
-            g = (rng.normal(size=self.CLUSTER["NLoS"]) + 1j * rng.normal(size=self.CLUSTER["NLoS"])) / np.sqrt(2)
-        else:
-            g = (rng.normal(size=self.CLUSTER["LoS"]) + 1j * rng.normal(size=self.CLUSTER["LoS"])) / np.sqrt(2)
-        h_clusters = np.sqrt(P) * g
-        if self.k_factor is not None:
-            K = 10 ** (self.k_factor / 10)
-            h_clusters[0] += np.sqrt(K / (K + 1))
-
-        k = np.arange(self._subcarriercount) - self._subcarriercount // 2
-        f = k * self._subcarrierspacing
-        H = np.zeros(self._subcarriercount, dtype=complex)
-        if user.__class__.__name__ == "GroundUser":
-            for n in range(self.CLUSTER["NLoS"]):
-                H += h_clusters[n] * np.exp(-1j * 2 * np.pi * f * tau[n])
-        else:
-            for n in range(self.CLUSTER["LoS"]):
-                H += h_clusters[n] * np.exp(-1j * 2 * np.pi * f * tau[n])
-
-        H /= np.sqrt(np.mean(np.abs(H) ** 2))
-        # return np.mean(np.abs(H)**2)
-        # return np.abs(H[0]) ** 2
-        return np.abs(H[self._subcarriercount // 2]) ** 2    # latest-1
-        # return np.mean(np.abs(H)**2)            # latest-2
-
-    def largescalegain(self, antenna_gain:float, shadowfading: float, pathloss:float) -> float:
-        gain = 10 ** ((antenna_gain + shadowfading - pathloss)/10)
-        return gain
-
-    def thermalnoise(self, bandwidth:float) -> float:
-        temp_noise:float = -174 + 10 * np.log10(bandwidth * 1e6) + 9
-        noise = 10 ** ((temp_noise - 30)/10)
-        return noise
-
-    def SINR(self, servingbs:"BaseStation", user) -> float:
-        """ Calculate SINR for a user from basestation """
-        sinr:float = 0
-        totalsum:float = 0
-        elevation = servingbs.elevation_angle(bs_coord=servingbs.location,user_coord=user.coord,height_bs=servingbs.height,height_user=user.height)
-        verticalgain = servingbs.vertical_gain(elevation_angle=elevation,vertical_tilt=servingbs.theta)
-        azimuth = servingbs.azimuth_angle(bs_coord=servingbs.location,user_coord=user.coord,azimuth_tilt=servingbs.phi)
-        horizontalgain = servingbs.horizontal_gain(azimuth_angle=azimuth)
-        antennagain = servingbs.antenna_gain(vertical_gain=verticalgain, horizontal_gain=horizontalgain)
-        distance = self.euclidean_distance(servingbs, user)
-        shadow_fading = self.shadowfading(user=user)
-        loss = self.pathloss(distance=distance, freq=servingbs.frequency, bs=servingbs, user=user)
-        small_fading = self.smallscalefading(user=user)
-        large_scale_gain = self.largescalegain(antenna_gain=antennagain, shadowfading=shadow_fading, pathloss=loss)
-        numerator = 10 ** ((servingbs.transmissionpower - 30) / 10) * large_scale_gain * small_fading
-        for other_bs in self.basestations:
-            if other_bs.ID != servingbs.ID:
-                other_elevation = other_bs.elevation_angle(bs_coord=other_bs.location,user_coord=user.coord,height_bs=other_bs.height,height_user=user.height)
-                other_vertical_gain = other_bs.vertical_gain(elevation_angle=other_elevation,vertical_tilt=other_bs.theta)
-                other_azimuth = other_bs.azimuth_angle(bs_coord=other_bs.location,user_coord=user.coord,azimuth_tilt=other_bs.phi)
-                other_horizontal_gain = other_bs.horizontal_gain(azimuth_angle=other_azimuth)
-                other_antenna_gain = other_bs.antenna_gain(vertical_gain=other_vertical_gain, horizontal_gain=other_horizontal_gain)
-                other_distance = self.euclidean_distance(basestation=other_bs,user=user)    
-                other_shadow_fading = self.shadowfading(user=user)
-                other_loss = self.pathloss(distance=other_distance, freq=servingbs.frequency, bs=other_bs, user=user)
-                other_small_fading = self.smallscalefading(user=user)
-                other_large_gain = self.largescalegain(antenna_gain=other_antenna_gain, shadowfading=other_shadow_fading, pathloss= other_loss)
-                totalsum += 10 ** ((other_bs.transmissionpower - 30) / 10) * other_large_gain * other_small_fading
-        noise = self.thermalnoise(bandwidth=servingbs.channel_bandwidth)
-        denominator = totalsum + noise
-        # print("Tx power dBm:", servingbs.transmissionpower)
-        # print("Antenna gain dB:", antennagain)
-        # print("Shadow fading dB:", shadow_fading)
-        # print("Path loss dB:", loss)
-        # print("Large-scale gain:", large_scale_gain)
-        # print("Small-scale gain:", small_fading)
-        # print("Numerator:", numerator)
-        # print("Interference:", totalsum)
-        # print("Noise:", self.thermalnoise(servingbs.channel_bandwidth))
-        # print("SINR dB:", sinr)
-        sinr = 10 * np.log10(numerator/denominator)
-        user.SINR = sinr
-        return sinr
+    def SINR(self, servingbs, user) -> float:
+        """SINR (dB) for a single user w.r.t. its serving BS, Eq. (7)."""
+        self._register_geometry(user)
+        if user._channel is None:
+            self.refresh_channels()
+        B = len(self.basestations)
+        theta = np.array([b.theta for b in self.basestations])
+        idx = self.basestations.index(servingbs)
+        lin = 10 ** ((TX_POWER_DBM - 30
+                      + self.antenna_gain_matrix(theta)[self.users.index(user)]
+                      + user._channel["shadow"] - user._geom["pl"]) / 10) \
+            * user._channel["fade"]
+        sig = lin[idx]
+        total = lin.sum()
+        sinr = 10 * np.log10(max(sig / (total - sig + self._noise_w), 1e-12))
+        user.SINR = float(sinr)
+        return float(sinr)

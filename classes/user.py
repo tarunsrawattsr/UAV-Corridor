@@ -1,48 +1,58 @@
 import random
 import numpy as np
-from classes.bs import BaseStation
+from typing import TYPE_CHECKING
+from config import (
+    rng, QG, GUE_ARRIVAL_MIN, GUE_ARRIVAL_MAX, GUE_MEAN_PACKET_BITS,
+    UAV_corridor_heights,
+)
+
+if TYPE_CHECKING:
+    from classes.bs import BaseStation
+
 
 class GroundUser:
+    """A ground user (GUE), distributed uniformly over QG at h = 1.5 m.
 
-    default_height:float = 1.5
-    default_arrivalrate:float = 4
+    Traffic follows the M/G/1 cell-level model of the paper: Poisson packet
+    arrivals with rate lambda_g and exponentially distributed packet sizes.
+    """
 
-    def __init__(self, 
-                associated_with:BaseStation, 
-                id:int, 
-                height:float=None,
-                coord:list[float] = None,
-                arrivalrate:float = None,
-                packetsize:float = None):
+    default_height = 1.5
+    default_arrivalrate = (GUE_ARRIVAL_MIN + GUE_ARRIVAL_MAX) / 2.0
 
+    def __init__(self,
+                 id: int,
+                 associated_with: "BaseStation" = None,
+                 height: float = None,
+                 coord: list[float] = None,
+                 arrivalrate: float = None,
+                 packetsize: float = None):
         self._height = height if height is not None else self.default_height
         self._id = id
-        self._associated_with = associated_with
+        self._associated_with = None
         if coord is None:
-            angle = np.random.uniform(0, 2*np.pi)
-            min_radius, max_radius = 10, self._associated_with.servingradius
-            distance = np.sqrt(random.random() * (max_radius**2 - min_radius**2) + min_radius**2)
-            cx, cy = self._associated_with.location
-            x, y = cx + distance * np.cos(angle), cy + distance * np.sin(angle)
-            self._coord = [x, y]
+            # Uniform over QG (paper Table)
+            self._coord = [rng.uniform(QG[0], QG[1]), rng.uniform(QG[0], QG[1])]
         else:
-            bx, by = self._associated_with.location
-            x, y = coord
-            distance = (x - bx) ** 2 + (y - by) ** 2
-            if distance <=self._associated_with.servingradius ** 2:
-                self._coord = coord
-            else:
-                raise ValueError('GUE must be within serving radius of its associated BS')
-        self._associated_with.adduser(self)
-        self._throughput_req = np.random.lognormal(mean=1.5, sigma=0.75) * 1e6
-        self._throughput_req = np.clip(self._throughput_req, 10 * 1e6, 100 * 1e6)
-        self._arrivalrate = arrivalrate if arrivalrate is not None else np.random.uniform(2.0, 10.0)
-        self._packetsize = packetsize if packetsize is not None else np.random.exponential(0.5 * 1024 * 1024 * 8)
-        self._sinr = 0
-        self._claim = 0
-        self._prb = 0
-        self._priority = np.random.randint(1,5)
+            self._coord = [float(coord[0]), float(coord[1])]
+        # Traffic parameters
+        self._throughput_req = float(np.clip(
+            rng.lognormal(mean=1.5, sigma=0.75) * 1e6, 10e6, 100e6))
+        self._arrivalrate = (arrivalrate if arrivalrate is not None
+                             else rng.uniform(GUE_ARRIVAL_MIN, GUE_ARRIVAL_MAX))
+        self._packetsize = (packetsize if packetsize is not None
+                            else float(rng.exponential(GUE_MEAN_PACKET_BITS)))
+        self._sinr = 0.0
+        self._claim = 0.0
+        self._prb = 0.0
+        self._priority = int(rng.integers(1, 5))
+        # channel/geometry caches (filled by UMacro)
+        self._geom = None
+        self._channel = None
+        if associated_with is not None:
+            self.associated_with = associated_with
 
+    # ------------------------------------------------------------------
     @property
     def ID(self) -> int:
         return self._id
@@ -60,7 +70,7 @@ class GroundUser:
         return self._height
 
     @property
-    def associated_with(self) -> BaseStation:
+    def associated_with(self) -> "BaseStation":
         return self._associated_with
 
     @property
@@ -80,10 +90,6 @@ class GroundUser:
         return self._coord
 
     @property
-    def properties(self) -> list:
-        return [self.usertype, self.height, self.associated_with, self.coord, self.claim, self.prb, self.SINR]
-
-    @property
     def packetsize(self) -> float:
         return self._packetsize
 
@@ -95,54 +101,66 @@ class GroundUser:
     def SINR(self) -> float:
         return self._sinr
 
+    @property
+    def properties(self) -> list:
+        return [self.usertype, self.height, self.associated_with, self.coord,
+                self.claim, self.prb, self.SINR]
+
+    # ------------------------------------------------------------------
     @packetsize.setter
-    def packetsize(self, new_size:float) -> None:
+    def packetsize(self, new_size: float) -> None:
         if new_size > 0:
-            self._packetsize = new_size
+            self._packetsize = float(new_size)
         else:
-            raise ValueError('Invalid packet size. Packet size must be greater than zero!')
+            raise ValueError("Invalid packet size. Must be > 0!")
 
     @arrivalrate.setter
-    def arrivalrate(self, new_rate:float) -> None:
+    def arrivalrate(self, new_rate: float) -> None:
         if new_rate > 0:
-            self._arrivalrate = new_rate
+            self._arrivalrate = float(new_rate)
         else:
-            raise ValueError('Invalid arrival rate. Arrival rate must be a positive value!')
+            raise ValueError("Invalid arrival rate. Must be > 0!")
 
     @claim.setter
-    def claim(self, new_claim:float) -> None:
-        self._claim = new_claim
+    def claim(self, new_claim: float) -> None:
+        self._claim = float(new_claim)
 
     @SINR.setter
-    def SINR(self, new_sinr:float) -> None:
-        self._sinr = new_sinr
+    def SINR(self, new_sinr: float) -> None:
+        self._sinr = float(new_sinr)
 
     @prb.setter
-    def prb(self, new_value:float) -> None:
-        if new_value > 0: 
-            self._prb = new_value 
-        else:
-            raise ValueError('Invalid prb value assigned to user')
+    def prb(self, new_value: float) -> None:
+        self._prb = float(new_value)      # 0 is allowed (deficit regime)
 
     @priority.setter
-    def priority(self, new_prioity:int):
+    def priority(self, new_prioity: int):
         if new_prioity > 0:
-            self._priority = new_prioity
+            self._priority = int(new_prioity)
         else:
-            raise ValueError('Invalid user priority assigned. Priority must be greater than zero')
+            raise ValueError("Invalid user priority. Must be > 0")
+
+    @associated_with.setter
+    def associated_with(self, new_bs: "BaseStation") -> None:
+        old_bs = self._associated_with
+        if old_bs is new_bs:
+            return
+        if old_bs is not None:
+            old_bs.removeuser(self)
+        self._associated_with = new_bs
+        if new_bs is not None:
+            new_bs.adduser(self)
+
 
 class UAVcorridor:
+    """One of the N_U vertical aerial corridors Q_u (paper Table)."""
 
-    def __init__(self, 
-                height:float, 
-                coord:list[float], 
-                corridorID:int):
-        
-        self._height = height
-        self._coord = coord
+    def __init__(self, height: float, coord: list[float], corridorID: int):
+        self._height = float(height)
+        self._coord = [float(v) for v in coord]
         self._corridorID = corridorID
-        self._users:"UAV" = []
-        self._minthroughput = 10e6  # Minimum required downlink throughput
+        self._users: "list[UAV]" = []
+        self._minthroughput = 10e6      # R_min^u (Eq. 18)
 
     @property
     def height(self) -> float:
@@ -172,38 +190,40 @@ class UAVcorridor:
     def properties(self) -> list:
         return [self.height, self.corridorID, self.coord, self.usercount, self.users]
 
-    def adduser(self, newuser):
-        self._users.append(newuser)
+    def adduser(self, newuser) -> None:
+        if newuser not in self._users:
+            self._users.append(newuser)
 
 
 class UAV:
+    """A UAV corridor point a in A, placed uniformly inside its corridor Q_u."""
 
-    def __init__(self, 
-                corridor:UAVcorridor, 
-                coord:list[float]=None,
-                id:int=None):
-        
+    def __init__(self,
+                 corridor: UAVcorridor,
+                 coord: list[float] = None,
+                 id: int = None):
         self._corridor = corridor
         if coord is None:
             cxmin, cxmax, cymin, cymax = self._corridor.coord
-            x, y = random.uniform(cxmin,cxmax) , random.uniform(cymin,cymax)
-            self._coord = [x, y]
+            self._coord = [rng.uniform(cxmin, cxmax), rng.uniform(cymin, cymax)]
         else:
             x, y = coord
             cxmin, cxmax, cymin, cymax = self._corridor.coord
-            if cxmin <= x <= cxmax and cymin <= y <= cymax:
-                self._coord = coord
-            else:
-                raise ValueError('UAV must be inside its designated cooridor only!')
+            if not (cxmin <= x <= cxmax and cymin <= y <= cymax):
+                raise ValueError("UAV must be inside its designated corridor!")
+            self._coord = [float(x), float(y)]
         self._corridor.adduser(self)
         self._id = id
-        self._claim = 0
-        self._prb = 0
-        self._packetsize = np.random.exponential(0.01 * 1024 * 1024 * 8)
+        self._claim = 0.0
+        self._prb = 0.0
+        self._packetsize = float(rng.exponential(0.01 * 1024 * 1024 * 8))
         self._associated_with = None
-        self._priority = np.random.randint(1,5)
-        self._sinr = 0
+        self._priority = int(rng.integers(1, 5))
+        self._sinr = 0.0
+        self._geom = None
+        self._channel = None
 
+    # ------------------------------------------------------------------
     @property
     def ID(self) -> int:
         return self._id
@@ -213,7 +233,7 @@ class UAV:
         return self.__class__.__name__
 
     @property
-    def corridor(self) -> float:
+    def corridor(self) -> UAVcorridor:
         return self._corridor
 
     @property
@@ -233,7 +253,7 @@ class UAV:
         return self._packetsize
 
     @property
-    def associated_with(self) -> BaseStation:
+    def associated_with(self) -> "BaseStation":
         return self._associated_with
 
     @property
@@ -256,111 +276,40 @@ class UAV:
     def properties(self) -> list:
         return [self.usertype, self.corridorID, self.height, self.coord]
 
+    # ------------------------------------------------------------------
     @claim.setter
-    def claim(self, new_claim:float) -> None:
-        self._claim = new_claim
+    def claim(self, new_claim: float) -> None:
+        self._claim = float(new_claim)
 
     @packetsize.setter
-    def packetsize(self, new_packet_size:float) -> None:
-        if new_packet_size > 0 :
-            self._packetsize = new_packet_size
-        else :
-            raise ValueError('Invalid packet size found!')
+    def packetsize(self, new_packet_size: float) -> None:
+        if new_packet_size > 0:
+            self._packetsize = float(new_packet_size)
+        else:
+            raise ValueError("Invalid packet size found!")
 
     @associated_with.setter
-    def associated_with(self, new_bs:"BaseStation") -> None:
-        if new_bs is None:
-            raise ValueError("Base station cannot be None.")
-
+    def associated_with(self, new_bs: "BaseStation") -> None:
         old_bs = self._associated_with
         if old_bs is new_bs:
             return
         if old_bs is not None:
             old_bs.removeuser(self)
         self._associated_with = new_bs
-        new_bs.adduser(self)
-        
+        if new_bs is not None:
+            new_bs.adduser(self)
+
     @prb.setter
-    def prb(self, new_value:float) -> None:
-        if new_value > 0: 
-            self._prb = new_value 
-        else:
-            raise ValueError('Invalid prb value assigned to user')
+    def prb(self, new_value: float) -> None:
+        self._prb = float(new_value)
 
     @priority.setter
-    def priority(self, new_prioity:int) -> None:
+    def priority(self, new_prioity: int) -> None:
         if new_prioity > 0:
-            self._priority = new_prioity
+            self._priority = int(new_prioity)
         else:
-            raise ValueError('Invalid user priority assigned. Priority must be greater than zero')
+            raise ValueError("Invalid user priority. Must be > 0")
 
     @SINR.setter
-    def SINR(self, new_value:float) -> None:
-        self._sinr = new_value
-
-# class Region(UAVcorridor):
-
-#     def __init__(self,
-#                 coord:list[float],
-#                 corridor:"UAVcorridor"):
-#         self._coord = coord
-#         self._corridor = corridor
-#         self._height = corridor.height
-#         self._claim = 0
-#         self._prb = 0
-#         self._packetsize = 0
-#         self._priority = np.random.randint(1,5)
-
-#     @property
-#     def usertype(self) -> str:
-#         return self.__class__.__name__
-
-#     @property
-#     def height(self) -> float:
-#         return self._height
-
-#     @property
-#     def corridor(self) -> UAVcorridor:
-#         return self._corridor
-    
-#     @property
-#     def coord(self) -> list[float]:
-#         return self._coord
-
-#     @property
-#     def claim(self) -> float:
-#         return self._claim
-
-#     @property
-#     def prb(self) -> float:
-#         return self._prb
-
-#     @property
-#     def priority(self) -> int:
-#         return self._priority
-
-#     @property
-#     def packetsize(self) -> float:
-#         return self._packetsize
-
-#     @coord.setter
-#     def coord(self, new_coord) -> None:
-#         self._coord = new_coord if new_coord is not None else None
-
-#     @claim.setter
-#     def claim(self, new_claim:float) -> None:
-#         self._claim = new_claim
-
-#     @prb.setter
-#     def prb(self, new_value:float) -> None:
-#         if new_value > 0: 
-#             self._prb = new_value 
-#         else:
-#             raise ValueError('Invalid prb value assigned to user')
-
-#     @priority.setter
-#     def priority(self, new_prioity:int):
-#         if new_prioity > 0:
-#             self._priority = new_prioity
-#         else:
-#             raise ValueError('Invalid user priority assigned. Priority must be greater than zero')
+    def SINR(self, new_value: float) -> None:
+        self._sinr = float(new_value)

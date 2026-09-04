@@ -119,13 +119,10 @@ def prballocation(
     N_b = model.prbcount
 
     # --- Step 1: Collect claims c_e and weights w_e for ALL users ---
+    # c_g from Eq. (15); c_a = n_a^min from Eq. (27) (Algorithm 2)
     claims, weights = [], []
     for user in users:
-        if user.__class__.__name__ == "GroundUser":
-            c_e = user.claim
-        else:  # UAV corridor min requirement (n_a^min)
-            c_e = float(network.maximumprbnongue)
-
+        c_e = float(user.claim)
         claims.append(max(c_e, 0.0))
         weights.append(user.priority)
 

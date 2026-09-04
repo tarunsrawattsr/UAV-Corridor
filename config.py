@@ -1,67 +1,125 @@
-import numpy as np
-from typing import TYPE_CHECKING
+"""Global simulation configuration for "Analysis of Cellular-Connected UAV Corridor".
 
-if TYPE_CHECKING:
-    from classes.bs import BaseStation
+All parameters follow the paper (and the reference system model in
+S. Karimi-Bidhendi, G. Geraci, H. Jafarkhani, "Analysis of UAV Corridors in
+Cellular Networks", ICC 2023), unless stated otherwise in README.md.
+"""
+import math
+import numpy as np
 
 pi, cos, sin = np.pi, np.cos, np.sin
 
-ISD = 500
-
 rng = np.random.default_rng(seed=42)
 
-# Base Stations
+# ----------------------------------------------------------------------
+# Network deployment (paper Table: hexagonal grid, ISD=500 m, two tiers
+# around the site at the origin, three sectors per site -> 57 BSs)
+# ----------------------------------------------------------------------
+ISD = 500.0
+
+SITES = [(0.0, 0.0)]
+for ring_r, angles in [
+    (ISD, [0, 60, 120, 180, 240, 300]),                       # tier 1
+    (2 * ISD, [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]),  # tier 2
+]:
+    for a in angles:
+        SITES.append((ring_r * cos(np.deg2rad(a)), ring_r * sin(np.deg2rad(a))))
+SITES = sorted(set(SITES))          # 19 sites
+assert len(SITES) == 19
+
+SECTOR_AZIMUTHS = [0.0, 120.0, 240.0]          # degrees, fixed
+
+# [x, y, phi]; three co-located sectors per site
 bs_location = [
-    [0, 0, 0],
-    [0, 0, 2*pi/3],
-    [0, 0, 4*pi/3],
-    [500*cos(0), 500*sin(0), 0],
-    [500*cos(0), 500*sin(0), 2*pi/3],
-    [500*cos(0), 500*sin(0), 4*pi/3],
-    [500*cos(pi/3), 500*sin(pi/3), 0],
-    [500*cos(pi/3), 500*sin(pi/3), 2*pi/3],
-    [500*cos(pi/3), 500*sin(pi/3), 4*pi/3],
-    [500*cos(2*pi/3), 500*sin(2*pi/3), 0],
-    [500*cos(2*pi/3), 500*sin(2*pi/3), 2*pi/3],
-    [500*cos(2*pi/3), 500*sin(2*pi/3), 4*pi/3],
-    [500*cos(pi), 500*sin(pi), 0],
-    [500*cos(pi), 500*sin(pi), 2*pi/3],
-    [500*cos(pi), 500*sin(pi), 4*pi/3],
-    [500*cos(4*pi/3), 500*sin(4*pi/3), 0],
-    [500*cos(4*pi/3), 500*sin(4*pi/3), 2*pi/3],
-    [500*cos(4*pi/3), 500*sin(4*pi/3), 4*pi/3],
-    [500*cos(5*pi/3), 500*sin(5*pi/3), 0],
-    [500*cos(5*pi/3), 500*sin(5*pi/3), 2*pi/3],
-    [500*cos(5*pi/3), 500*sin(5*pi/3), 4*pi/3],
+    [x, y, np.deg2rad(phi)]
+    for (x, y) in SITES
+    for phi in SECTOR_AZIMUTHS
 ]
+bs_count = len(bs_location)                     # 57
+assert bs_count == 57
 
-bs_count = len(bs_location)
-#bslist:list["BaseStation"] = []
-
-# UAV
+# ----------------------------------------------------------------------
+# UAV corridors (paper Table).
+# For each corridor: [xmin, xmax, ymin, ymax] and the (fixed) altitude.
+# ----------------------------------------------------------------------
 UAV_corridors = [
     [-320, -280, -400, 400],
-    [-120 ,-80 ,-400 ,400],
-    [80 ,120 ,-400 ,400],
-    [280 ,320 ,-400 ,400]
+    [-120, -80, -400, 400],
+    [80, 120, -400, 400],
+    [280, 320, -400, 400],
 ]
-uav_count = 3
-#uavlist = []
+UAV_corridor_heights = [150.0, 120.0, 120.0, 150.0]
+uav_count = 3                       # UAVs (corridor points) per corridor
 
-# Ground User
-gue_count = 10
-#guelist = []
+# ----------------------------------------------------------------------
+# Ground users: uniformly distributed over QG = [-750,750]^2 (paper Table)
+# ----------------------------------------------------------------------
+QG = [-750.0, 750.0]
+gue_count = 500
 
-# Combined user list
-# combined_users = []
+# ----------------------------------------------------------------------
+# Channel (paper Table)
+# ----------------------------------------------------------------------
+A_MAX = 14.0            # dBi
+TX_POWER_DBM = 43.0     # dBm
+THETA_3DB = np.deg2rad(10.0)     # vertical half-power beamwidth
+PHI_3DB = np.deg2rad(65.0)       # horizontal half-power beamwidth
+BS_HEIGHT = 25.0
+CARRIER_FREQ = 2.0      # GHz
+# Standard 3GPP sidelobe cap of the antenna pattern (see [33] of the paper).
+ANTENNA_PATTERN_CAP_DB = 30.0
+GUE_PATHLOSS_A = 38.42           # dB at 2 GHz (paper Table)
+GUE_PATHLOSS_B = 30.0            # exponent 3.0
+UAV_PATHLOSS_A = 34.02           # dB at 2 GHz (paper Table)
+UAV_PATHLOSS_B = 22.0            # exponent 2.2
+GUE_SHADOW_STD = 6.0             # dB
+UAV_SHADOW_STD = 4.0             # dB
+NOISE_FIGURE = 9.0               # dB
+# Thermal noise is evaluated over one PRB (SINR is per time-frequency PRB)
+SUB_CARRIER_SPACING = 30e3       # 30 kHz
+SUB_CARRIERS_PER_PRB = 12
+PRB_BANDWIDTH = SUB_CARRIER_SPACING * SUB_CARRIERS_PER_PRB   # 360 kHz
+PRB_COUNT = 275                  # N_b (100 MHz @ 30 kHz SCS)
 
-# corridor constant (k) used in equation 23 controls the strength of barrier
-corridor_constant = 10
+def antenna_pattern_gain(angle_offset, half_beamwidth):
+    """Eq. (2)/(3): -12*(offset/half_beamwidth)^2, with optional sidelobe cap."""
+    g = 12.0 * (angle_offset / half_beamwidth) ** 2
+    if ANTENNA_PATTERN_CAP_DB is not None:
+        g = np.minimum(g, ANTENNA_PATTERN_CAP_DB)
+    return -g
 
-# Barrier strength(k)
-barrier_strength = 1
-minimum_downlink_throughput = 10
 
-# Lerning rate
-learningrate = 0.01
-threshold = 1
+# Antenna tilt: positive = up-tilt, negative = down-tilt (reference paper)
+TILT_MIN = np.deg2rad(-45.0)
+TILT_MAX = np.deg2rad(45.0)
+TILT_INIT = np.deg2rad(0.0)
+
+# ----------------------------------------------------------------------
+# Traffic model (M/G/1 cell-level queue, paper Sec. II.C)
+# ----------------------------------------------------------------------
+GUE_ARRIVAL_MIN = 2.0            # packets/s
+GUE_ARRIVAL_MAX = 10.0
+GUE_MEAN_PACKET_BITS = 0.1 * 1024 * 1024 * 8    # 0.1 MiB mean packet size
+# Mean cell-level sojourn-time constraint D_cell (Prop. 1). The repository's
+# original 200 ns makes the required service rate physically impossible
+# (N_GUE,min >> N_b for every cell), so a representative eMBB value is used.
+D_CELL = 0.05                    # 50 ms
+
+# UAV corridor minimum downlink rate (Eq. 18) and max PRBs per UAV (Eq. 22)
+UAV_MIN_DOWNLINK_RATE = 10e6     # bps
+UAV_MAX_PRBS = 10                # n_a^max
+
+# ----------------------------------------------------------------------
+# Optimization (Algorithms 1-3)
+# ----------------------------------------------------------------------
+LEARNING_RATE = 0.02             # eta_t (gradient step scale), Algo. 1
+LEARNING_RATE_DECAY = 0.999      # kappa
+GRADIENT_STEP_MAX = np.deg2rad(2.0)   # per-iteration tilt step cap (rad)
+GRADIENT_MAX_ITER = 200
+GRADIENT_TOL = 1e-4              # rad
+BARRIER_STRENGTH = 10.0          # kappa in Eq. (23)
+EPS1 = 1e-2                      # tilt convergence (rad) -> Algorithm 3
+EPS2 = 0                         # association switches allowed
+EPS3 = 1.0                       # PRB change tolerance
+R_MAX = 25                       # outer iterations
+MONTE_CARLO_REALIZATIONS = 1000  # for the throughput CDF
