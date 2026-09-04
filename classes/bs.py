@@ -1,69 +1,78 @@
 import numpy as np
 from typing import TYPE_CHECKING
+from config import (
+    A_MAX, TX_POWER_DBM, THETA_3DB, PHI_3DB, BS_HEIGHT,
+    CARRIER_FREQ, PRB_BANDWIDTH, D_CELL, antenna_pattern_gain,
+)
 
 class BaseStation:
 
-    """ 
-        Defines a class of Type <BaseStation>
+    """Defines a 3-sector base station (BS).
 
-        Parameters -> 
-        __________
-         > theta : 10 radian
-         > phi : [0, 120, 240] converted to radian
-         > freq : 3.5GHz
-         > transmission power : (38,46)dB
-         > Vertical Halfbeamwidth : The vertical beamwidths
-            of the directional antennas are denoted by θ3dB
-         > Horizontal Halfbeamwidth : The horizontal beamwidths
-            of the directional antennas are denoted by ϕ3dB
+    Attributes follow the paper's Table (system model & simulation setup):
+    Amax = 14 dBi, rho = 43 dBm, theta3dB = 10 deg, phi3dB = 65 deg,
+    h_b = 25 m, fc = 2 GHz.  Vertical tilt :math:`\\theta_b` is expressed
+    such that *positive = up-tilt*, *negative = down-tilt* (the convention
+    of the reference paper [1]), and the antenna gain follows Eqs. (1)-(3).
     """
 
-    default_theta = np.deg2rad(10) # Variable
-    default_phi = 0 # Variable
-    default_freq = 3.5 # fixed
-    default_vertical_halfbeamwidth = np.deg2rad(10) # fixed
-    default_horizontal_halfbeamwidth = np.deg2rad(65) # fixed
-    default_height = 25 # fixed
-    default_max_gain = 8 # fixed
-    default_servingradius = 250 # fixed
-    default_channel_bandwidth = 100 # fixed
-    default_cell_delay = 200e-9 # 200ns
+    default_theta = 0.0                          # rad, positive = up-tilt
+    default_phi = 0.0                            # rad, fixed azimuth
+    default_freq = CARRIER_FREQ                  # GHz
+    default_vertical_halfbeamwidth = THETA_3DB
+    default_horizontal_halfbeamwidth = PHI_3DB
+    default_height = BS_HEIGHT
+    default_max_gain = A_MAX
+    default_servingradius = 4000.0               # nominal bound; association
+                                                 # is by best average RSS
+    default_channel_bandwidth = PRB_BANDWIDTH / 1e6   # MHz (one PRB)
+    default_cell_delay = D_CELL
 
     if TYPE_CHECKING:
         from classes.user import UAV, GroundUser
 
     def __init__(self,
-                location:list[float],
-                id:int,
-                phi:float,
-                theta:float=None,
-                rho:float = None, 
-                freq:float = None, 
-                vertical_halfbeamwidth:float = None, 
-                horizontal_halfbeamwidth:float = None, 
-                height:int = None, 
-                max_gain:float = None,
-                servingradius:float = None,
-                channel_bandwidth:float = None,
-                cell_delay:float = None,
-                users_associated:list["UAV","GroundUser"] = None):
-        self._location = location
+                location: list[float],
+                id: int,
+                phi: float,
+                theta: float = None,
+                rho: float = None,
+                freq: float = None,
+                vertical_halfbeamwidth: float = None,
+                horizontal_halfbeamwidth: float = None,
+                height: int = None,
+                max_gain: float = None,
+                servingradius: float = None,
+                channel_bandwidth: float = None,
+                cell_delay: float = None,
+                users_associated: list["UAV", "GroundUser"] = None):
+        self._location = [float(v) for v in location]
         self._id = id
         self._theta = theta if theta is not None else self.default_theta
         self._phi = phi if phi is not None else self.default_phi
-        self._rho = rho if rho is not None else np.random.uniform(38,46)
+        self._rho = rho if rho is not None else TX_POWER_DBM
         self._freq = freq if freq is not None else self.default_freq
-        self._vertical_halfbeamwidth = vertical_halfbeamwidth if vertical_halfbeamwidth is not None else self.default_vertical_halfbeamwidth
-        self._horizontal_halfbeamwidth = horizontal_halfbeamwidth if horizontal_halfbeamwidth is not None else self.default_horizontal_halfbeamwidth
+        self._vertical_halfbeamwidth = (vertical_halfbeamwidth
+                                        if vertical_halfbeamwidth is not None
+                                        else self.default_vertical_halfbeamwidth)
+        self._horizontal_halfbeamwidth = (horizontal_halfbeamwidth
+                                          if horizontal_halfbeamwidth is not None
+                                          else self.default_horizontal_halfbeamwidth)
         self._height = height if height is not None else self.default_height
         self._max_gain = max_gain if max_gain is not None else self.default_max_gain
-        self._servingradius = servingradius if servingradius is not None else self.default_servingradius
-        self._channel_bandwidth = channel_bandwidth if channel_bandwidth is not None else self.default_channel_bandwidth
+        self._servingradius = (servingradius
+                               if servingradius is not None
+                               else self.default_servingradius)
+        self._channel_bandwidth = (channel_bandwidth
+                                   if channel_bandwidth is not None
+                                   else self.default_channel_bandwidth)
         self._users_associated = users_associated if users_associated is not None else []
         self._delay = cell_delay if cell_delay is not None else self.default_cell_delay
-        self._attenuation = 30.0
-        self._max_prb_uav = 10
+        self._max_prb_uav = 10       # n_a^max, used in Eq. (22)
 
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
     @property
     def ID(self) -> int:
         return self._id
@@ -130,11 +139,7 @@ class BaseStation:
 
     @property
     def guelist(self) -> list:
-        ans = []
-        for user in self.userassociated:
-            if user.__class__.__name__ == "GroundUser":
-                ans.append(user)
-        return ans
+        return [u for u in self.userassociated if u.usertype == "GroundUser"]
 
     @property
     def guecount(self) -> float:
@@ -144,22 +149,28 @@ class BaseStation:
     def usercount(self) -> int:
         return len(self.userassociated)
 
+    # ------------------------------------------------------------------
+    # Setters
+    # ------------------------------------------------------------------
     @delay.setter
-    def delay(self, new_delay:float) -> None:
+    def delay(self, new_delay: float) -> None:
         if new_delay > 0:
             self._delay = new_delay
         else:
-            raise ValueError('Invalid delay value found. Delay must be a positive value!')
+            raise ValueError("Invalid delay value. Delay must be positive!")
 
     @theta.setter
-    def theta(self, new_value:float) -> None:
-        self._theta = new_value
+    def theta(self, new_value: float) -> None:
+        self._theta = float(new_value)
 
     @phi.setter
-    def phi(self, new_value:float) -> None:
-        self._phi = new_value
+    def phi(self, new_value: float) -> None:
+        self._phi = float(new_value)
 
-    def adduser(self, new_user):
+    # ------------------------------------------------------------------
+    # User management
+    # ------------------------------------------------------------------
+    def adduser(self, new_user) -> None:
         if new_user not in self._users_associated:
             self._users_associated.append(new_user)
 
@@ -167,34 +178,37 @@ class BaseStation:
         if user in self._users_associated:
             self._users_associated.remove(user)
 
+    def clear_users(self) -> None:
+        self._users_associated = []
+
+    # ------------------------------------------------------------------
+    # Antenna gains (Eqs. (1)-(5) of the paper)
+    # ------------------------------------------------------------------
     def elevation_angle(self, bs_coord, user_coord, height_bs, height_user) -> float:
+        """theta_{b,q} = atan2(h_q - h_b, ||q - p_b||)  (Eq. 4)."""
         ux, uy = user_coord
         bx, by = bs_coord
         num = height_user - height_bs
-        denom = np.sqrt((ux - bx) ** 2 + (uy - by) ** 2)
-        angle = np.atan2(num,denom)
-        return angle
+        denom = np.hypot(ux - bx, uy - by)
+        return np.arctan2(num, denom)
 
-    def vertical_gain(self, elevation_angle:float, vertical_tilt:float) -> float:
+    def vertical_gain(self, elevation_angle: float, vertical_tilt: float) -> float:
+        """A^V_{b,q} = -12/theta3dB^2 * [theta_{b,q} - theta_b]^2  (Eq. 2)."""
         diff = elevation_angle - vertical_tilt
-        gain = 12 * (diff/self.vertical_beamwidth) ** 2
-        gain = -min(gain, self.attenuation)
-        return gain
+        return antenna_pattern_gain(diff, self.vertical_beamwidth)
 
-    def azimuth_angle(self, bs_coord:float, user_coord:float, azimuth_tilt:float) -> float:
+    def azimuth_angle(self, bs_coord, user_coord, azimuth_tilt: float) -> float:
+        """psi_{b,q} - psi_b, wrapped to [-pi, pi] (Eq. 5)."""
         qx, qy = user_coord
         bx, by = bs_coord
-        angle = np.atan2(qy-by, qx-bx)
-        #angle_diff = angle - azimuth_tilt
-        #return (angle_diff + np.pi) % (2 * np.pi) - np.pi
-        return (angle - azimuth_tilt)
+        angle = np.arctan2(qy - by, qx - bx) - azimuth_tilt
+        return (angle + np.pi) % (2 * np.pi) - np.pi
 
-    def horizontal_gain(self, azimuth_angle:float) -> float:
+    def horizontal_gain(self, azimuth_angle: float) -> float:
+        """A^H_{b,q} = -12/phi3dB^2 * [psi_{b,q} - psi_b]^2  (Eq. 3)."""
         diff = (azimuth_angle + np.pi) % (2 * np.pi) - np.pi
-        gain = 12 * (diff/self.horizontal_beamwidth) ** 2
-        gain = -min(gain, self.attenuation)
-        return gain
+        return antenna_pattern_gain(diff, self.horizontal_beamwidth)
 
-    def antenna_gain(self, vertical_gain:float, horizontal_gain:float) -> float:
-        gain = self.max_gain + (-min(-(vertical_gain + horizontal_gain), self.attenuation))
-        return gain
+    def antenna_gain(self, vertical_gain: float, horizontal_gain: float) -> float:
+        """A_{b,q} = Amax + A^V + A^H  (Eq. 1), sidelobe capped at 30 dB."""
+        return self.max_gain + vertical_gain + horizontal_gain

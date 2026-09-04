@@ -1,0 +1,68 @@
+{
+  "n_bs": 57,
+  "n_gue": 500,
+  "n_uav": 12,
+  "corridors": [
+    [
+      -320,
+      -280,
+      -400,
+      400
+    ],
+    [
+      -120,
+      -80,
+      -400,
+      400
+    ],
+    [
+      80,
+      120,
+      -400,
+      400
+    ],
+    [
+      280,
+      320,
+      -400,
+      400
+    ]
+  ],
+  "corridor_heights": [
+    150.0,
+    120.0,
+    120.0,
+    150.0
+  ],
+  "prb_bandwidth_hz": 360000.0,
+  "n_b": 275,
+  "uav_min_rate_mbps": 10.0,
+  "opt_outer_iterations": 6,
+  "final_delta_theta_deg": 0.0,
+  "final_assoc_switches": 0,
+  "final_delta_prb": 0.0,
+  "baseline": {
+    "gue_mean_mbps": 4.464652370549797,
+    "gue_median_mbps": 0.8769809610925149,
+    "uav_mean_mbps": 3.667709612963083,
+    "uav_min_mbps": 1.0048482173510795,
+    "uav_meet_rmin_pct": 0.0,
+    "deficit_cells": 25
+  },
+  "optimized": {
+    "gue_mean_mbps": 8.875312831921809,
+    "gue_median_mbps": 2.6782424957195694,
+    "uav_mean_mbps": 10.180516836764854,
+    "uav_min_mbps": 10.002811623720852,
+    "uav_meet_rmin_pct": 100.0,
+    "deficit_cells": 12
+  },
+  "mc_realizations": 1000,
+  "mc_feasible_points": 333684,
+  "mc_deficit_points": 178316,
+  "mc_mean_feasible_mbps": 10.263782906140428,
+  "mc_mean_deficit_mbps": 5.217354963649712,
+  "tilt_deg_min": -16.0,
+  "tilt_deg_max": 16.0,
+  "tilt_deg_mean": -2.997174846308532
+}

@@ -1,71 +1,46 @@
-from config import *
-from typing import TYPE_CHECKING
+"""Helper functions: claims (Eqs. 14-15, 27), throughput evaluation, CDFs."""
 import numpy as np
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.bs import BaseStation
     from classes.network import Model
     from func.model import UMacro
-    from classes.user import UAVcorridor, Region, UAV, GroundUser
 
-# def regionselector(basestation:"BaseStation", corridor:"UAVcorridor") -> None:
-#     cxmin, cxmax, cymin, cymax = corridor.coord
-#     bx, by = basestation.location
-#     for x in range(cxmin, cxmax+1):
-#         for y in range(cymin, cymax+1):
-#             if (bx - x) ** 2 + (by - y) ** 2 <= basestation.servingradius:
-#                 region = Region(coord=[x,y],corridor=corridor)
-#                 combined_users.append(region)
-#                 basestation.adduser(region)
 
-def set_claims(umac:"UMacro", model:"Model"):
+def set_claims(umac: "UMacro", model: "Model") -> None:
+    """Compute per-user PRB claims:
+       - GUEs: c_g = (Lambda_g / Lambda_b) * N_b^GUE,min          Eq. (15)
+       - UAVs: c_a = n_a^min(gamma_a) = ceil(Rmin^u/(B_PRB*eta_a)) Eq. (27)
+    Requires user.SINR to be up to date (call umac.compute_all_sinr first).
+    """
     for bs in umac.basestations:
-        for user in bs.userassociated:
-            if user.__class__.__name__ == "GroundUser":
-                customer_traffic_load = model.cutomertrafficload(customer=user,bs=bs)
-                bs_traffic_load = model.aggregatetrafficload(bs=bs)
-                claim = ( customer_traffic_load / bs_traffic_load ) * umac.prbcount
-                user.claim = max(np.ceil(claim), np.random.randint(12,30))
-                print("User claim is -> ",user.claim)
-            else :
-                min_value = model.minimumprbnongue(user=user)
-                max_value = model.maximumprbnongue
-                if min_value >= max_value:
-                    max_value = min_value + 1
-                number = np.floor(np.random.uniform(min_value,max_value))
-                user.claim = float(f"{number: .7g}")
-                print("UAV claim is -> ", user.claim)
+        gues = [u for u in bs.userassociated if u.usertype == "GroundUser"]
+        n_gue_min = model.minimumprbgue(bs)                     # Eq. (14)
+        load_b = model.aggregatetrafficload(bs)                 # Lambda_b
+        for u in bs.userassociated:
+            if u.usertype == "GroundUser":
+                if load_b > 0:
+                    u.claim = (u.arrivalrate * u.packetsize) / load_b * n_gue_min
+                else:
+                    u.claim = 0.0
+            else:
+                u.claim = float(model.minimumprbnongue(u))      # Eq. (27)
 
-def calculate_throughput(required_prbs, spectral_efficiency,
-                         offered_prbs, prb_bandwidth):
-    """
-    required_prbs: array containing f_u for each user
-    spectral_efficiency: array containing eta_u
-    offered_prbs: N_b
-    prb_bandwidth: B_PRB in Hz
 
-    Returns actual throughput for each user in bit/s.
-    """
-
-    required_prbs = np.asarray(required_prbs, dtype=float)
+def calculate_throughput(allocated_prbs, spectral_efficiency, prb_bandwidth):
+    """Throughput in bit/s per user: n_e * B_PRB * eta_e  (Eq. 17)."""
+    allocated_prbs = np.asarray(allocated_prbs, dtype=float)
     spectral_efficiency = np.asarray(spectral_efficiency, dtype=float)
+    return allocated_prbs * prb_bandwidth * spectral_efficiency
 
-    total_required = np.sum(required_prbs)
 
-    # Case 1: f_b <= N_b
-    if total_required <= offered_prbs:
-        allocated_prbs = required_prbs.copy()
+def empirical_cdf(data):
+    """Sorted sample and its empirical CDF."""
+    data = np.sort(np.asarray(data, dtype=float).ravel())
+    cdf = np.arange(1, len(data) + 1) / len(data)
+    return data, cdf
 
-    # Case 2: f_b > N_b
-    else:
-        allocated_prbs = (
-            required_prbs / total_required
-        ) * offered_prbs
 
-    throughput = (
-        allocated_prbs
-        * prb_bandwidth
-        * spectral_efficiency
-    )
-
-    return throughput
+def users_of_type(bs: "BaseStation", type_name: str):
+    return [u for u in bs.userassociated if u.usertype == type_name]
