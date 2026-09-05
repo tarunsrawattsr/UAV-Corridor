@@ -1069,24 +1069,33 @@ for r in scen_order:
     plt.close(fig)
 
 for r in scen_order:
-    base_vals = [s[r] for s in stat_baseline]
     opt_vals = [s[r] for s in stat_optimized]
     opt_vals10 = [s[r] for s in stat10_optimized]
     fig, ax = plt.subplots(figsize=(8, 5))
-    plot_unsatisfaction_vs_delay(
-        ax, base_vals, opt_vals,
-        f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
-        f"Unsatisfied UAVs vs delay deadline "
-        f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
-        f"{N_DELAY_REAL} realizations/pt)\n"
-        f"Fixed UAVs: "
-        + ("$\\theta=0$" if r == "scarcity" else "$\\theta^*$")
-        + " reference $D_{cell}$",
-        extra_series=[(opt_vals10,
-                       dict(color="tab:green", linestyle="-.",
-                            marker="^", markersize=6),
-                       rf"Algorithm 3 ($\theta^*$, "
-                       rf"{UAV10_PER_CORRIDOR} UAVs/corridor)")])
+    # Template matching the provided image: two curves only, no theta=0,
+    # titles as "Talmudic scarcity/relative abundance (...)", x-label long form,
+    # y-label "UAVs below R_min^u (%)", grid light, legend with Proposed Algorithm labels.
+    ax.plot(DELAY_SWEEP_MS, opt_vals, "o-", color="tab:blue", linewidth=2, markersize=6,
+            label=r"Proposed Algorithm ($\theta^*$)")
+    if np.all(np.isnan(opt_vals10)):
+        ax.plot([], [], linestyle="-.", color="tab:green", marker="^", markersize=6,
+                linewidth=2, label=r"Proposed Algorithm ($\theta^*$, 10 UAVs/corridor)" + "\n(no UAV in this regime)")
+    else:
+        ax.plot(DELAY_SWEEP_MS, opt_vals10, "^-.", color="tab:green", linewidth=2, markersize=6,
+                label=r"Proposed Algorithm ($\theta^*$, 10 UAVs/corridor)")
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.set_xlabel(r"Delay deadline $D_{cell}$ (ms) — max delay a UAV can afford")
+    ax.set_ylabel(r"UAVs below $R_{min}^u$ (%)")
+    if r == "scarcity":
+        ax.set_title(r"Talmudic scarcity ($F_b > N_b, N_b \leq F_b/2$)")
+    else:
+        ax.set_title(r"Talmudic relative abundance ($F_b > N_b, N_b > F_b/2$)")
+    ax.set_xticks(DELAY_SWEEP_MS)
+    ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=9)
+    ax.set_yticks([0, 20, 40, 60, 80, 100])
+    ax.set_ylim(-2, 102)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9, loc="best", frameon=True, framealpha=0.95, edgecolor="0.8")
     fig.tight_layout()
     fig.savefig(os.path.join(
         RESULTS_DIR,
