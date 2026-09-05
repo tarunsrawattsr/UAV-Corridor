@@ -959,18 +959,23 @@ perf10 = perf_metrics(umac10, model10)
 # ---- Fig 7 (updated): overall with 10-UAV overlay + Fig 15: 10-UAV standalone ----
 # Updated Fig 7 now overlays the 10-UAVs/corridor optimized curve (green dash-dot)
 # analogous to Figs 11/14; Fig 15 is the dedicated 10-UAV overall figure.
+# Per user request: Fig 7 has no title, no theta=0 curve, x-label = "Delay deadline (ms)".
 unsat10_baseline = [s["all"] for s in stat10_baseline]
 unsat10_optimized = [s["all"] for s in stat10_optimized]
 fig, ax = plt.subplots(figsize=(8, 5))
-plot_unsatisfaction_vs_delay(
-    ax, unsat_baseline, unsat_optimized,
-    f"Unsatisfied UAVs vs cell delay deadline "
-    f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
-    f"{N_DELAY_REAL} realizations per point)\\n"
-    f"Overall — 3 vs 10 UAVs/corridor",
-    extra_series=[(unsat10_optimized,
-                   dict(color="tab:green", linestyle="-.", marker="^", markersize=6),
-                   rf"Algorithm 3 ($\theta^*$, {UAV10_PER_CORRIDOR} UAVs/corridor)")])
+ax.plot(DELAY_SWEEP_MS, unsat_optimized, "o-", color="tab:blue",
+        linewidth=2, label=r"Algorithm 3 ($\theta^*$, 3 UAVs/corridor)")
+ax.plot(DELAY_SWEEP_MS, unsat10_optimized, linestyle="-.", color="tab:green",
+        marker="^", markersize=6, linewidth=2,
+        label=rf"Algorithm 3 ($\theta^*$, {UAV10_PER_CORRIDOR} UAVs/corridor)")
+ax.axhline(0, color="black", linewidth=0.8)
+ax.set_xlabel("Delay deadline (ms)")
+ax.set_ylabel(r"UAVs below $R_{min}^u$ (%)")
+ax.set_xticks(DELAY_SWEEP_MS)
+ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8)
+ax.set_ylim(-2, 102)
+ax.grid(alpha=0.3)
+ax.legend(fontsize=8)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
 plt.close(fig)
