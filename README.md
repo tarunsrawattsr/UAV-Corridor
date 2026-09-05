@@ -86,10 +86,10 @@ in the deficit regime `F_b > N_b`, where the weighted-Talmud rule activates.
 | `fig8_alloc_regimes.png` | Algorithm 2 allocation regimes at `θ*` (water-filling vs weighted-Talmud scarcity/relative-abundance) |
 | `fig9_scarcity_cdf.png` | Scenario (A) `F_b > N_b`, `N_b ≤ F_b/2` (Talmud scarcity) — CDF of GUE/UAV throughput |
 | `fig10_scarcity_prb_allocation.png` | Scenario (A) — per-cell claim / half-claim / allocated PRBs (rep. cell, `λ*`) |
-| `fig11_scarcity_uav_unsatisfied_vs_delay.png` | Scenario (A) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, scarcity-regime UAVs) |
+| `fig11_scarcity_uav_unsatisfied_vs_delay.png` | Scenario (A) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, scarcity-regime UAVs; gray θ=0, blue θ* 3 UAVs/corridor, green θ* 10 UAVs/corridor) |
 | `fig12_relative_abundance_cdf.png` | Scenario (B) `F_b > N_b`, `N_b > F_b/2` (Talmud relative-abundance) — CDF of GUE/UAV throughput |
 | `fig13_relative_abundance_prb_allocation.png` | Scenario (B) — per-cell claim / half-claim / allocated PRBs (rep. cell, `μ*`) |
-| `fig14_relative_abundance_uav_allocation.png` | Scenario (B) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, rel.-abundance UAVs) |
+| `fig14_relative_abundance_uav_unsatisfied_vs_delay.png` | Scenario (B) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style, rel.-abundance UAVs; gray θ=0, blue θ* 3 UAVs/corridor, green θ* 10 UAVs/corridor) |
 
 ### Requested deficit scenarios (Figs 9–14, one figure set per scenario)
 
@@ -113,6 +113,16 @@ Fig 11/14 use the same axes as Fig 7 (% UAVs below `R_min^u` vs `D_cell`,
 belong to the given regime (scarcity / relative-abundance) at the reference
 point `θ*, D_cell`, so the scenario membership stays fixed across the delay
 sweep.
+
+Each of Figs 11/14 also carries a third curve: **Algorithm 3 on a comparison
+network with 10 UAVs per corridor** (40 UAVs total instead of 12), optimized
+and swept in exactly the same way. The 10-UAV/corridor network is pushed
+well into the deficit regime (only 10 of 40 UAVs land in relative-abundance
+cells, 30 in scarcity cells), and the tilt-only Algorithm 3 can no longer
+raise UAV rates enough — unsatisfaction stays at ~100% in the scarcity
+regime and ~72–80% in the relative-abundance regime across the whole delay
+sweep, versus ~62% and ~36–47% for 3 UAVs/corridor. This shows the
+corridor-load limit of the proposed scheme.
 
 ### Allocation regimes (Fig 8)
 

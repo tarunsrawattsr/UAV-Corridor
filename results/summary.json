@@ -197,6 +197,111 @@
       36.0
     ]
   },
+  "uav10_comparison": {
+    "uavs_per_corridor": 10,
+    "total_uavs": 40,
+    "outer_iterations": 7,
+    "perf": {
+      "gue_mean_mbps": 7.209,
+      "gue_median_mbps": 2.113,
+      "uav_mean_mbps": 4.459,
+      "uav_min_mbps": 0.344,
+      "uav_meet_rmin_pct": 0.0,
+      "deficit_cells": 12
+    },
+    "scenario_uav_membership": {
+      "scarcity": 30,
+      "relative_abundance": 10
+    },
+    "uav_unsatisfied_pct_by_regime_baseline": {
+      "all": [
+        100.0,
+        100.0,
+        99.95,
+        99.85,
+        99.85,
+        99.9,
+        99.85,
+        99.675,
+        99.875,
+        99.85,
+        99.85,
+        99.825
+      ],
+      "scarcity": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        99.967,
+        99.9,
+        100.0,
+        99.867,
+        99.967
+      ],
+      "relative_abundance": [
+        100.0,
+        100.0,
+        99.8,
+        99.4,
+        99.4,
+        99.6,
+        99.4,
+        98.8,
+        99.8,
+        99.4,
+        99.8,
+        99.4
+      ]
+    },
+    "uav_unsatisfied_pct_by_regime_optimized": {
+      "all": [
+        94.35,
+        93.8,
+        93.85,
+        95.15,
+        94.45,
+        94.45,
+        94.45,
+        94.85,
+        93.15,
+        93.95,
+        94.15,
+        94.7
+      ],
+      "scarcity": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "relative_abundance": [
+        77.4,
+        75.2,
+        75.4,
+        80.6,
+        77.8,
+        77.8,
+        77.8,
+        79.4,
+        72.6,
+        75.8,
+        76.6,
+        78.8
+      ]
+    }
+  },
   "alloc_regime_results": {
     "feasible": {
       "cells": 22,

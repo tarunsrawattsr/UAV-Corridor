@@ -65,28 +65,31 @@ def perf_metrics(umac, model):
     }
 
 
+def build_network(uavs_per_corridor):
+    """Build a fresh deployment (paper Table): 57 BSs, 4 corridors,
+    `gue_count` GUEs uniform in QG, `uavs_per_corridor` UAVs per corridor."""
+    u = UMacro()
+    m = Model(model=u)
+    for i, loc in enumerate(bs_location):
+        u.addstation(BaseStation(location=loc[:2], id=i, phi=loc[2]))
+    g = [GroundUser(id=i) for i in range(1, gue_count + 1)]
+    for i, (coord, height) in enumerate(zip(UAV_corridors,
+                                            UAV_corridor_heights)):
+        u.addcorridor(UAVcorridor(height=height, coord=coord, corridorID=i))
+    v = []
+    vid = 1
+    for corridor in u.corridors:
+        for _ in range(uavs_per_corridor):
+            v.append(UAV(corridor=corridor, id=vid))
+            vid += 1
+    u.set_users(g + v)
+    return u, m, g, v
+
+
 # ======================================================================
 # 1. Deployment (paper Table: 57 BSs, 4 corridors, uniform GUEs in QG)
 # ======================================================================
-umac = UMacro()
-model = Model(model=umac)
-
-for i, loc in enumerate(bs_location):
-    umac.addstation(BaseStation(location=loc[:2], id=i, phi=loc[2]))
-
-gues = [GroundUser(id=i) for i in range(1, gue_count + 1)]
-
-for i, (coord, height) in enumerate(zip(UAV_corridors, UAV_corridor_heights)):
-    umac.addcorridor(UAVcorridor(height=height, coord=coord, corridorID=i))
-
-uavs = []
-uav_id = 1
-for corridor in umac.corridors:
-    for _ in range(uav_count):
-        uavs.append(UAV(corridor=corridor, id=uav_id))
-        uav_id += 1
-
-umac.set_users(gues + uavs)
+umac, model, gues, uavs = build_network(uav_count)
 print(f"Deployed {len(umac.basestations)} BSs, {len(gues)} GUEs, "
       f"{len(uavs)} UAVs in {len(umac.corridors)} corridors.")
 
@@ -479,12 +482,48 @@ def _regime_of(demand):
     return "relative_abundance"
 
 
-def uav_unsatisfied_stats(theta_map, delay_s):
+def assign_uav_regimes(umac, model, uavs, theta_star_map):
+    """Assign each UAV to a scenario at the reference point (theta*, D_CELL).
+
+    Majority vote over N_DELAY_REAL channel draws; deficit regimes win ties
+    over feasible, scarcity over relative-abundance.
+    """
+    for bs in umac.basestations:
+        bs.theta = theta_star_map[bs.ID]
+        bs.delay = D_CELL
+    uav_regime_count = {}
+    for _ in range(N_DELAY_REAL):
+        umac.refresh_channels()
+        umac.associate_all()
+        umac.compute_all_sinr()
+        set_claims(umac=umac, model=model)
+        for bs in umac.basestations:
+            reg = _regime_of(model.prbdemand(bs))
+            for u in bs.userassociated:
+                if u.usertype != "GroundUser":
+                    cnt = uav_regime_count.setdefault(
+                        id(u), {"feasible": 0, "scarcity": 0,
+                                "relative_abundance": 0})
+                    cnt[reg] += 1
+    scenario_ids = {"scarcity": set(), "relative_abundance": set()}
+    for u in uavs:
+        cnt = uav_regime_count.get(id(u), {})
+        if not cnt:
+            continue
+        best = max(cnt, key=lambda k: (cnt[k] * 10 + 5 if k == "scarcity"
+                                       else cnt[k] * 10 + 3
+                                       if k == "relative_abundance"
+                                       else cnt[k]))
+        if best in scenario_ids:
+            scenario_ids[best].add(id(u))
+    return scenario_ids
+
+
+def uav_unsatisfied_stats(umac, model, theta_map, delay_s, scenario_uav_ids):
     """% of UAVs below R_min^u at theta, D_cell, overall and per regime.
 
     "Per regime" uses the FIXED scenario UAV sets assigned at the reference
-    point (theta*, D_cell): each UAV belongs to the regime its serving cell
-    falls in for a majority of reference realizations.  The delay sweep then
+    point (theta*, D_cell) via assign_uav_regimes().  The delay sweep then
     evaluates exactly those UAVs, so the baseline and optimized curves are
     comparable and the scenario membership cannot flip between delay points.
     """
@@ -512,46 +551,25 @@ def uav_unsatisfied_stats(theta_map, delay_s):
     return {r: 100.0 * fail[r] / max(total[r], 1) for r in DELAY_REGIMES}
 
 
-# --- Assign each UAV to a scenario at the reference point (theta*, D_CELL) ---
-# (reference: optimized tilts, D_cell = D_CELL; majority vote over draws)
-for bs in umac.basestations:
-    bs.theta = theta_star[bs.ID]
-    bs.delay = D_CELL
-uav_regime_count = {}
-for _ in range(N_DELAY_REAL):
-    umac.refresh_channels()
-    umac.associate_all()
-    umac.compute_all_sinr()
-    set_claims(umac=umac, model=model)
-    for bs in umac.basestations:
-        reg = _regime_of(model.prbdemand(bs))
-        for u in bs.userassociated:
-            if u.usertype != "GroundUser":
-                cnt = uav_regime_count.setdefault(
-                    id(u), {"feasible": 0, "scarcity": 0,
-                            "relative_abundance": 0})
-                cnt[reg] += 1
-scenario_uav_ids = {"scarcity": set(), "relative_abundance": set()}
-for u in uavs:
-    cnt = uav_regime_count.get(id(u), {})
-    if not cnt:
-        continue
-    # deficit regime wins ties over feasible; scarcity wins over relative
-    best = max(cnt, key=lambda k: (cnt[k] * 10 + 5 if k == "scarcity"
-                                   else cnt[k] * 10 + 3
-                                   if k == "relative_abundance"
-                                   else cnt[k]))
-    if best in scenario_uav_ids:
-        scenario_uav_ids[best].add(id(u))
-print(f"Scenario UAV membership at reference point: "
-      f"scarcity={len(scenario_uav_ids['scarcity'])}, "
+def delay_sweep(umac, model, theta0_map, theta_star_map, scenario_uav_ids):
+    """Run the delay-deadline sweep for one network; returns baseline/opt stats."""
+    stat_base = [uav_unsatisfied_stats(umac, model, theta0_map, d / 1e3,
+                                       scenario_uav_ids)
+                 for d in DELAY_SWEEP_MS]
+    stat_opt = [uav_unsatisfied_stats(umac, model, theta_star_map, d / 1e3,
+                                      scenario_uav_ids)
+                for d in DELAY_SWEEP_MS]
+    return stat_base, stat_opt
+
+
+# --- primary network (uav_count per corridor) ----------------------------
+print(f"Scenario UAV membership at reference point: ", end="")
+scenario_uav_ids = assign_uav_regimes(umac, model, uavs, theta_star)
+print(f"scarcity={len(scenario_uav_ids['scarcity'])}, "
       f"relative_abundance={len(scenario_uav_ids['relative_abundance'])}")
 
-
-stat_baseline = [uav_unsatisfied_stats(theta0, d / 1e3)
-                 for d in DELAY_SWEEP_MS]
-stat_optimized = [uav_unsatisfied_stats(theta_star, d / 1e3)
-                  for d in DELAY_SWEEP_MS]
+stat_baseline, stat_optimized = delay_sweep(umac, model, theta0, theta_star,
+                                            scenario_uav_ids)
 unsat_baseline = [s["all"] for s in stat_baseline]
 unsat_optimized = [s["all"] for s in stat_optimized]
 
@@ -560,12 +578,20 @@ for bs in umac.basestations:           # restore optimized configuration
     bs.delay = D_CELL
 
 
-def plot_unsatisfaction_vs_delay(ax, base_vals, opt_vals, title):
-    """Fig-7 style: % UAVs below R_min^u vs delay deadline (D_cell)."""
+def plot_unsatisfaction_vs_delay(ax, base_vals, opt_vals, title,
+                                 extra_series=None):
+    """Fig-7 style: % UAVs below R_min^u vs delay deadline (D_cell).
+
+    extra_series: optional list of (values, style_kwargs, label) lines that
+    are drawn in the same style after the two baseline curves.
+    """
     ax.plot(DELAY_SWEEP_MS, base_vals, "s--", color="tab:gray",
             linewidth=2, label=r"$\theta=0$ (baseline)")
     ax.plot(DELAY_SWEEP_MS, opt_vals, "o-", color="tab:blue",
             linewidth=2, label=r"Algorithm 3 ($\theta^*$)")
+    if extra_series:
+        for vals, style, label in extra_series:
+            ax.plot(DELAY_SWEEP_MS, vals, linewidth=2, label=label, **style)
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_xlabel(r"Delay deadline $D_{cell}$ (ms) — max delay a UAV can afford")
     ax.set_ylabel(r"UAVs below $R_{min}^u$ (%)")
@@ -574,7 +600,7 @@ def plot_unsatisfaction_vs_delay(ax, base_vals, opt_vals, title):
     ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8)
     ax.set_ylim(-2, 102)
     ax.grid(alpha=0.3)
-    ax.legend()
+    ax.legend(fontsize=8)
 
 
 fig, ax = plt.subplots(figsize=(8, 5))
@@ -827,16 +853,43 @@ for r in scen_order:
                           if su["n_uav"] else 0.0),
         "n_uav_samples": su["n_uav"],
     }
+# ----------------------------------------------------------------------
+# Comparison network: same deployment but 10 UAVs per corridor
+# (Algorithm 3 only - adds a third curve to Figs 11/14)
+# ----------------------------------------------------------------------
+UAV10_PER_CORRIDOR = 10
+print(f"\nRunning Algorithm 3 on comparison network "
+      f"({UAV10_PER_CORRIDOR} UAVs per corridor) ...")
+umac10, model10, gues10, uavs10 = build_network(UAV10_PER_CORRIDOR)
+umac10.refresh_channels()
+theta10_opt, _, hist10 = two_stage_alternating_optimization(umac10, model10)
+refresh_state(umac10, model10)
+theta10_0 = {bs.ID: 0.0 for bs in umac10.basestations}
+scenario10_ids = assign_uav_regimes(umac10, model10, uavs10, theta10_opt)
+print(f"  10-UAV network scenario membership: "
+      f"scarcity={len(scenario10_ids['scarcity'])}, "
+      f"relative_abundance={len(scenario10_ids['relative_abundance'])}, "
+      f"total UAVs={len(uavs10)}")
+stat10_baseline, stat10_optimized = delay_sweep(umac10, model10, theta10_0,
+                                                theta10_opt, scenario10_ids)
+perf10 = perf_metrics(umac10, model10)
+
 for r in scen_order:
     base_vals = [s[r] for s in stat_baseline]
     opt_vals = [s[r] for s in stat_optimized]
+    opt_vals10 = [s[r] for s in stat10_optimized]
     fig, ax = plt.subplots(figsize=(8, 5))
     plot_unsatisfaction_vs_delay(
         ax, base_vals, opt_vals,
         f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
         f"Unsatisfied UAVs vs cell delay deadline "
         f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
-        f"{N_DELAY_REAL} realizations per point)")
+        f"{N_DELAY_REAL} realizations per point)",
+        extra_series=[(opt_vals10,
+                       dict(color="tab:green", linestyle="-.",
+                            marker="^", markersize=6),
+                       rf"Algorithm 3 ($\theta^*$, "
+                       rf"{UAV10_PER_CORRIDOR} UAVs/corridor)")])
     fig.tight_layout()
     fig.savefig(os.path.join(
         RESULTS_DIR,
@@ -922,6 +975,23 @@ summary = {
     "uav_unsatisfied_pct_by_regime_optimized": {
         r: [round(v, 3) for v in [s[r] for s in stat_optimized]]
         for r in DELAY_REGIMES
+    },
+    "uav10_comparison": {
+        "uavs_per_corridor": UAV10_PER_CORRIDOR,
+        "total_uavs": len(uavs10),
+        "outer_iterations": len(hist10["delta_theta"]),
+        "perf": {k: round(v, 3) for k, v in perf10.items()},
+        "scenario_uav_membership": {
+            r: len(scenario10_ids[r]) for r in ("scarcity", "relative_abundance")
+        },
+        "uav_unsatisfied_pct_by_regime_baseline": {
+            r: [round(v, 3) for v in [s[r] for s in stat10_baseline]]
+            for r in DELAY_REGIMES
+        },
+        "uav_unsatisfied_pct_by_regime_optimized": {
+            r: [round(v, 3) for v in [s[r] for s in stat10_optimized]]
+            for r in DELAY_REGIMES
+        },
     },
     "alloc_regime_results": {
         r: {k: (round(v, 3) if isinstance(v, float) else v)
