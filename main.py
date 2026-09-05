@@ -21,7 +21,8 @@ import numpy as np
 
 from config import (
     bs_location, UAV_corridors, UAV_corridor_heights, uav_count, gue_count,
-    PRB_BANDWIDTH, PRB_COUNT, UAV_MIN_DOWNLINK_RATE, D_CELL,
+    GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
+    UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_MIN_DOWNLINK_RATE, D_CELL,
     MONTE_CARLO_REALIZATIONS,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
@@ -65,32 +66,47 @@ def perf_metrics(umac, model):
     }
 
 
-def build_network(uavs_per_corridor):
-    """Build a fresh deployment (paper Table): 57 BSs, 4 corridors,
-    `gue_count` GUEs uniform in QG, `uavs_per_corridor` UAVs per corridor."""
+def build_network(uavs_per_corridor, gue_coords=None, uav_coords=None):
+    """Build a fresh deployment: 57 BSs, 4 corridors,
+    GUE_PER_SITE=50 GUEs in a 250 m disk around each site, and
+    `uavs_per_corridor` UAVs per corridor (taken from the first positions of
+    a fixed per-corridor pool, so the 10-UAV network contains the 3-UAV one).
+
+    Pass gue_coords/uav_coords to share the exact same deployment between
+    networks (used for the 3- vs 10-UAV/corridor comparison).
+    """
     u = UMacro()
     m = Model(model=u)
     for i, loc in enumerate(bs_location):
         u.addstation(BaseStation(location=loc[:2], id=i, phi=loc[2]))
-    g = [GroundUser(id=i) for i in range(1, gue_count + 1)]
+    if gue_coords is None:
+        gue_coords = sample_gue_coords()
+    if uav_coords is None:
+        uav_coords = sample_uav_coords()
+    g = [GroundUser(id=i, coord=c) for i, c in enumerate(gue_coords, 1)]
     for i, (coord, height) in enumerate(zip(UAV_corridors,
                                             UAV_corridor_heights)):
         u.addcorridor(UAVcorridor(height=height, coord=coord, corridorID=i))
     v = []
     vid = 1
-    for corridor in u.corridors:
-        for _ in range(uavs_per_corridor):
-            v.append(UAV(corridor=corridor, id=vid))
+    for cid, corridor in enumerate(u.corridors):
+        for k in range(uavs_per_corridor):
+            v.append(UAV(corridor=corridor, id=vid,
+                         coord=uav_coords[cid][k]))
             vid += 1
     u.set_users(g + v)
     return u, m, g, v
 
 
 # ======================================================================
-# 1. Deployment (paper Table: 57 BSs, 4 corridors, uniform GUEs in QG)
+# 1. Deployment: 57 BSs, 4 corridors, 50 GUEs scattered in a 250 m disk
+#    around each of the 19 site locations (instead of uniform over QG)
 # ======================================================================
-umac, model, gues, uavs = build_network(uav_count)
-print(f"Deployed {len(umac.basestations)} BSs, {len(gues)} GUEs, "
+GUE_COORDS = sample_gue_coords()
+UAV_COORDS = sample_uav_coords()
+umac, model, gues, uavs = build_network(uav_count, GUE_COORDS, UAV_COORDS)
+print(f"Deployed {len(umac.basestations)} BSs, {len(gues)} GUEs "
+      f"({GUE_PER_SITE} per site in a {GUE_CLUSTER_RADIUS:.0f} m disk), "
       f"{len(uavs)} UAVs in {len(umac.corridors)} corridors.")
 
 # Single channel realization shared by baseline, optimization and summary
@@ -139,13 +155,16 @@ ax.scatter([u.coord[0] for u in uavs], [u.coord[1] for u in uavs],
            s=40, marker="x", color="black", label="UAVs")
 ax.add_patch(patches.Rectangle((-750, -750), 1500, 1500, fill=False,
                                edgecolor="tab:gray", linestyle="--"))
-ax.set_xlim(-1100, 1100)
-ax.set_ylim(-1100, 1100)
+ax.text(-740, 770, "paper region $Q_G$", color="tab:gray", fontsize=8)
+ax.set_xlim(-1300, 1300)
+ax.set_ylim(-1300, 1300)
 ax.set_aspect("equal")
 ax.set_xlabel("x (m)")
 ax.set_ylabel("y (m)")
 ax.set_title("Simulated network: 19 sites $\\times$ 3 sectors = 57 BSs, "
-             "4 UAV corridors, GUEs uniform in $[-750,750]^2$")
+             "4 UAV corridors, "
+             f"{GUE_PER_SITE} GUEs around each site "
+             f"({GUE_CLUSTER_RADIUS:.0f} m disk)")
 ax.grid(alpha=0.3)
 ax.legend(loc="upper right", fontsize=8)
 fig.tight_layout()
@@ -482,14 +501,17 @@ def _regime_of(demand):
     return "relative_abundance"
 
 
-def assign_uav_regimes(umac, model, uavs, theta_star_map):
-    """Assign each UAV to a scenario at the reference point (theta*, D_CELL).
+def assign_uav_regimes(umac, model, uavs, theta_ref_map):
+    """Assign each UAV to a scenario at the reference point (theta_ref, D_CELL).
 
-    Majority vote over N_DELAY_REAL channel draws; deficit regimes win ties
-    over feasible, scarcity over relative-abundance.
+    The reference tilts are chosen per regime (see SCEN_REF): scarcity at
+    theta=0 (where the corridor cells are scarcity), relative-abundance at
+    theta* (where they are relative).  Deficit-majority vote over
+    N_DELAY_REAL channel draws: only deficit realizations vote, and
+    scarcity wins ties over relative-abundance.
     """
     for bs in umac.basestations:
-        bs.theta = theta_star_map[bs.ID]
+        bs.theta = theta_ref_map[bs.ID]
         bs.delay = D_CELL
     uav_regime_count = {}
     for _ in range(N_DELAY_REAL):
@@ -508,24 +530,27 @@ def assign_uav_regimes(umac, model, uavs, theta_star_map):
     scenario_ids = {"scarcity": set(), "relative_abundance": set()}
     for u in uavs:
         cnt = uav_regime_count.get(id(u), {})
-        if not cnt:
+        # Deficit-majority vote: only deficit (scarcity / relative-abundance)
+        # realizations vote; a UAV whose cell is feasible in a particular
+        # draw contributes no vote.  Scarcity wins ties over relative.
+        nonfeas = {k: cnt.get(k, 0)
+                   for k in ("scarcity", "relative_abundance")}
+        nonfeas = {k: c for k, c in nonfeas.items() if c > 0}
+        if not nonfeas:
             continue
-        best = max(cnt, key=lambda k: (cnt[k] * 10 + 5 if k == "scarcity"
-                                       else cnt[k] * 10 + 3
-                                       if k == "relative_abundance"
-                                       else cnt[k]))
-        if best in scenario_ids:
-            scenario_ids[best].add(id(u))
+        best = max(nonfeas, key=lambda k: (nonfeas[k], k == "scarcity"))
+        scenario_ids[best].add(id(u))
     return scenario_ids
 
 
 def uav_unsatisfied_stats(umac, model, theta_map, delay_s, scenario_uav_ids):
     """% of UAVs below R_min^u at theta, D_cell, overall and per regime.
 
-    "Per regime" uses the FIXED scenario UAV sets assigned at the reference
-    point (theta*, D_cell) via assign_uav_regimes().  The delay sweep then
-    evaluates exactly those UAVs, so the baseline and optimized curves are
-    comparable and the scenario membership cannot flip between delay points.
+    "Per regime" uses the FIXED scenario UAV sets assigned at the regime's
+    reference point (scarcity: theta=0, D_cell; relative-abundance: theta*,
+    D_cell) via assign_uav_regimes().  The delay sweep then evaluates
+    exactly those UAVs, so the baseline and optimized curves are comparable
+    and the scenario membership cannot flip between delay points.
     """
     for bs in umac.basestations:
         bs.theta = theta_map[bs.ID]
@@ -563,8 +588,15 @@ def delay_sweep(umac, model, theta0_map, theta_star_map, scenario_uav_ids):
 
 
 # --- primary network (uav_count per corridor) ----------------------------
-print(f"Scenario UAV membership at reference point: ", end="")
-scenario_uav_ids = assign_uav_regimes(umac, model, uavs, theta_star)
+# Scenario UAV sets, fixed at the reference where each regime's cells serve
+# the corridor UAVs: scarcity at theta=0, relative-abundance at theta*.
+print(f"Scenario UAV membership (scarcity @ theta=0, "
+      f"relative @ theta*) at D_cell: ", end="")
+scenario_uav_ids = {
+    "scarcity": assign_uav_regimes(umac, model, uavs, theta0)["scarcity"],
+    "relative_abundance": assign_uav_regimes(
+        umac, model, uavs, theta_star)["relative_abundance"],
+}
 print(f"scarcity={len(scenario_uav_ids['scarcity'])}, "
       f"relative_abundance={len(scenario_uav_ids['relative_abundance'])}")
 
@@ -623,6 +655,14 @@ scen_data = {}   # scenario -> snapshot of its representative cell
 
 
 def _snapshot_scenario(r, max_draws=120):
+    """Best representative cell of regime r over max_draws channel draws.
+
+    Ranks candidate cells by (number of UAVs, total users), so a cell that
+    actually carries corridor UAVs is preferred; falls back to GUE-only
+    cells so the regime can still be demonstrated (e.g. a theta* scarcity
+    cell without UAVs).
+    """
+    best, best_key = None, (-1, -1)
     for _ in range(max_draws):
         umac.refresh_channels()
         umac.associate_all()
@@ -630,35 +670,105 @@ def _snapshot_scenario(r, max_draws=120):
         set_claims(umac=umac, model=model)
         for bs in umac.basestations:
             prballocation(bs=bs, model=umac, network=model)
+        # Any non-empty cell qualifies (UAV-only cells included: at theta*
+        # the corridor UAVs are served by GUE-free feasible/relative cells).
         cands = [bs for bs in umac.basestations
-                 if algo2_scenario(bs)[1] == r and bs.guecount > 0
-                 and bs.usercount > bs.guecount]
+                 if algo2_scenario(bs)[1] == r and bs.usercount > 0]
         if not cands:
             continue
-        bs = max(cands, key=lambda b: b.usercount)
-        _, _, F_b, params = algo2_scenario(bs)
-        users = bs.userassociated
-        return {
-            "bs_id": bs.ID,
-            "F_b": float(F_b),
-            "gue": bs.guecount,
-            "uav": bs.usercount - bs.guecount,
-            "labels": [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
-                       for u in users],
-            "claims": [max(float(u.claim), 0.0) for u in users],
-            "half": [max(float(u.claim), 0.0) / 2.0 for u in users],
-            "alloc": [float(u.prb) for u in users],
-            "params": params,
-        }
-    return None
+        bs = max(cands, key=lambda b: (b.usercount - b.guecount, b.usercount))
+        key = (bs.usercount - bs.guecount, bs.usercount)
+        if key > best_key:
+            best_key = key
+            _, _, F_b, params = algo2_scenario(bs)
+            users = bs.userassociated
+            best = {
+                "bs_id": bs.ID,
+                "F_b": float(F_b),
+                "gue": bs.guecount,
+                "uav": bs.usercount - bs.guecount,
+                "labels": [f"G{u.ID}" if u.usertype == "GroundUser"
+                           else f"U{u.ID}" for u in users],
+                "claims": [max(float(u.claim), 0.0) for u in users],
+                "half": [max(float(u.claim), 0.0) / 2.0 for u in users],
+                "alloc": [float(u.prb) for u in users],
+                "params": params,
+            }
+    return best
 
 
+# Per-scenario demonstration.  Each Talmud regime is studied at the
+# reference state where its cells actually serve the corridor UAVs (with
+# 50 GUEs clustered around each site, the theta* scarcity cells are
+# GUE-only, while theta=0 pushes the corridor cells into scarcity):
+#   scarcity          -> reference theta = 0     (baseline deployment)
+#   relative-abundance -> reference theta = theta* (optimized deployment)
+# UAVs are assigned to a regime by deficit-majority vote at that reference.
+def scenario_monte_carlo(umac, model, n_realizations):
+    """Per-regime rates / UAV metrics at the current tilt/delay state."""
+    rates = {r: {"GroundUser": [], "UAV": []} for r in
+             ["feasible", "scarcity", "relative_abundance"]}
+    uav = {r: {"claim_sum": 0.0, "alloc_sum": 0.0, "alloc_total": 0.0,
+               "n_uav": 0, "n_full_claim": 0, "n_meet_rmin": 0}
+           for r in ["feasible", "scarcity", "relative_abundance"]}
+    for _ in range(n_realizations):
+        umac.refresh_channels()
+        umac.compute_all_sinr()
+        set_claims(umac=umac, model=model)
+        for bs in umac.basestations:
+            demand = model.prbdemand(bs)
+            prballocation(bs=bs, model=umac, network=model)
+            if demand <= PRB_COUNT:
+                reg = "feasible"
+            elif PRB_COUNT <= demand / 2.0:
+                reg = "scarcity"
+            else:
+                reg = "relative_abundance"
+            for u in bs.userassociated:
+                eta = model.spectralefficiency(bs, u)
+                rate = calculate_throughput([u.prb], [eta], PRB_BANDWIDTH)[0]
+                rates[reg][u.usertype].append(rate)
+                su = uav[reg]
+                su["alloc_total"] += u.prb
+                if u.usertype != "GroundUser":
+                    su["claim_sum"] += u.claim
+                    su["alloc_sum"] += u.prb
+                    su["n_uav"] += 1
+                    if u.prb >= u.claim - 1e-9:
+                        su["n_full_claim"] += 1
+                    if rate >= UAV_MIN_DOWNLINK_RATE:
+                        su["n_meet_rmin"] += 1
+    return rates, uav
+
+
+SCEN_REF = {"scarcity": theta0, "relative_abundance": theta_star}
+scen_data = {}
+scen_rates = {}
+scen_uav = {}
 for r in scen_order:
+    ref = SCEN_REF[r]
+    for bs in umac.basestations:
+        bs.theta = ref[bs.ID]
+        bs.delay = D_CELL
     scen_data[r] = _snapshot_scenario(r)
     if scen_data[r] is not None:
         d = scen_data[r]
+        ref_label = "$\\theta=0$" if r == "scarcity" else "$\\theta^*$"
         print(f"Scenario '{r}' representative cell: BS {d['bs_id']} "
-              f"(F_b={d['F_b']:.1f}, {d['gue']} GUEs, {d['uav']} UAVs)")
+              f"(reference {ref_label}, F_b={d['F_b']:.1f}, "
+              f"{d['gue']} GUEs, {d['uav']} UAVs)")
+    print(f"Monte-Carlo CDF ({r}, reference "
+          f"{'theta=0' if r == 'scarcity' else 'theta*'}) with "
+          f"{MONTE_CARLO_REALIZATIONS} realizations ...")
+    all_rates, all_uav = scenario_monte_carlo(umac, model,
+                                              MONTE_CARLO_REALIZATIONS)
+    scen_rates[r] = all_rates[r]
+    scen_uav[r] = all_uav[r]
+
+# Back to the optimized configuration for Fig 4 / Fig 8 (theta* regimes)
+for bs in umac.basestations:
+    bs.theta = theta_star[bs.ID]
+    bs.delay = D_CELL
 
 fig, ax = plt.subplots(figsize=(8, 5))
 ax.plot(DELAY_SWEEP_MS, unsat_baseline, "s--", color="tab:gray",
@@ -682,19 +792,11 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"),
 plt.close(fig)
 
 # ---- Fig 4: throughput CDF per user type (feasible vs deficit) ----------
-# One CDF per (user type x PRB regime): GUE/UAV x {F_b <= N_b, F_b > N_b}.
-# The same loop also feeds the scenario demonstration (Figs 9-11):
-#   A) F_b <= N_b                        (water-filling, Eqs. 30-31)
-#   B) F_b > N_b, N_b > F_b/2            (weighted-Talmud relative abundance, Eq. 34)
-#   (C) F_b > N_b, N_b <= F_b/2          (Talmud scarcity, Eq. 33 — recorded only)
-print(f"\nMonte-Carlo CDF with {MONTE_CARLO_REALIZATIONS} realizations ...")
+# One CDF per (user type x PRB regime): GUE/UAV x {F_b <= N_b, F_b > N_b},
+# evaluated at the optimized tilts theta* (as in Fig 8).
+print(f"\nMonte-Carlo CDF at theta* with {MONTE_CARLO_REALIZATIONS} realizations ...")
 mc_rates = {"feasible": {"GroundUser": [], "UAV": []},
             "deficit": {"GroundUser": [], "UAV": []}}
-scen_rates = {r: {"GroundUser": [], "UAV": []} for r in
-              ["feasible", "scarcity", "relative_abundance"]}
-scen_uav = {r: {"claim_sum": 0.0, "alloc_sum": 0.0, "alloc_total": 0.0,
-                "n_uav": 0, "n_full_claim": 0, "n_meet_rmin": 0}
-            for r in ["feasible", "scarcity", "relative_abundance"]}
 for _ in range(MONTE_CARLO_REALIZATIONS):
     umac.refresh_channels()
     umac.compute_all_sinr()
@@ -702,28 +804,11 @@ for _ in range(MONTE_CARLO_REALIZATIONS):
     for bs in umac.basestations:
         demand = model.prbdemand(bs)
         prballocation(bs=bs, model=umac, network=model)
-        if demand <= PRB_COUNT:
-            reg = "feasible"
-        elif PRB_COUNT <= demand / 2.0:
-            reg = "scarcity"
-        else:
-            reg = "relative_abundance"
         for u in bs.userassociated:
             eta = model.spectralefficiency(bs, u)
             rate = calculate_throughput([u.prb], [eta], PRB_BANDWIDTH)[0]
             bucket = "feasible" if demand <= PRB_COUNT else "deficit"
             mc_rates[bucket][u.usertype].append(rate)
-            scen_rates[reg][u.usertype].append(rate)
-            su = scen_uav[reg]
-            su["alloc_total"] += u.prb
-            if u.usertype != "GroundUser":
-                su["claim_sum"] += u.claim
-                su["alloc_sum"] += u.prb
-                su["n_uav"] += 1
-                if u.prb >= u.claim - 1e-9:
-                    su["n_full_claim"] += 1
-                if rate >= UAV_MIN_DOWNLINK_RATE:
-                    su["n_meet_rmin"] += 1
 
 fig, ax = plt.subplots(figsize=(8, 5))
 cdf_styles = {
@@ -838,7 +923,8 @@ for r in scen_order:
 # ---- fig {base+2}: UAV unsatisfaction vs delay deadline (Fig-7 style) ----
 # Same chart as Fig 7 (y = % UAVs below R_min^u, x = delay deadline,
 # gray dashed = theta=0, blue solid = Algorithm 3), but counting only the
-# UAVs attached to cells in that scenario's PRB regime.
+# UAVs attached to cells in that scenario's PRB regime at the baseline
+# reference point (theta=0, D_cell).
 scen_uav_metrics = {}
 for r in scen_order:
     su = scen_uav[r]
@@ -854,19 +940,26 @@ for r in scen_order:
         "n_uav_samples": su["n_uav"],
     }
 # ----------------------------------------------------------------------
-# Comparison network: same deployment but 10 UAVs per corridor
-# (Algorithm 3 only - adds a third curve to Figs 11/14)
+# Comparison network: same deployment (shared GUE/UAV position pools) but
+# 10 UAVs per corridor (Algorithm 3 only - third curve of Figs 11/14)
 # ----------------------------------------------------------------------
-UAV10_PER_CORRIDOR = 10
+UAV10_PER_CORRIDOR = UAV_POOL_MAX
 print(f"\nRunning Algorithm 3 on comparison network "
       f"({UAV10_PER_CORRIDOR} UAVs per corridor) ...")
-umac10, model10, gues10, uavs10 = build_network(UAV10_PER_CORRIDOR)
+umac10, model10, gues10, uavs10 = build_network(UAV10_PER_CORRIDOR,
+                                                GUE_COORDS, UAV_COORDS)
 umac10.refresh_channels()
 theta10_opt, _, hist10 = two_stage_alternating_optimization(umac10, model10)
 refresh_state(umac10, model10)
 theta10_0 = {bs.ID: 0.0 for bs in umac10.basestations}
-scenario10_ids = assign_uav_regimes(umac10, model10, uavs10, theta10_opt)
-print(f"  10-UAV network scenario membership: "
+scenario10_ids = {
+    "scarcity": assign_uav_regimes(umac10, model10, uavs10,
+                                   theta10_0)["scarcity"],
+    "relative_abundance": assign_uav_regimes(
+        umac10, model10, uavs10, theta10_opt)["relative_abundance"],
+}
+print(f"  10-UAV network scenario membership (scarcity @ theta=0, "
+      f"relative @ theta*): "
       f"scarcity={len(scenario10_ids['scarcity'])}, "
       f"relative_abundance={len(scenario10_ids['relative_abundance'])}, "
       f"total UAVs={len(uavs10)}")
@@ -882,9 +975,12 @@ for r in scen_order:
     plot_unsatisfaction_vs_delay(
         ax, base_vals, opt_vals,
         f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
-        f"Unsatisfied UAVs vs cell delay deadline "
+        f"Unsatisfied UAVs vs delay deadline "
         f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
-        f"{N_DELAY_REAL} realizations per point)",
+        f"{N_DELAY_REAL} realizations/pt)\n"
+        f"Fixed UAVs: "
+        + ("$\\theta=0$" if r == "scarcity" else "$\\theta^*$")
+        + " reference $D_{cell}$",
         extra_series=[(opt_vals10,
                        dict(color="tab:green", linestyle="-.",
                             marker="^", markersize=6),

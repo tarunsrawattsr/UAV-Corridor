@@ -11,7 +11,11 @@ if TYPE_CHECKING:
 
 
 class GroundUser:
-    """A ground user (GUE), distributed uniformly over QG at h = 1.5 m.
+    """A ground user (GUE) at h = 1.5 m.
+
+    The main deployment now passes an explicit `coord` (50 GUEs scattered
+    in a 250 m disk around each site); the coord=None branch below is kept
+    only as the paper-reference uniform-over-QG fallback.
 
     Traffic follows the M/G/1 cell-level model of the paper: Poisson packet
     arrivals with rate lambda_g and exponentially distributed packet sizes.

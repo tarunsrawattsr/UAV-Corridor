@@ -52,10 +52,42 @@ UAV_corridor_heights = [150.0, 120.0, 120.0, 150.0]
 uav_count = 3                       # UAVs (corridor points) per corridor
 
 # ----------------------------------------------------------------------
-# Ground users: uniformly distributed over QG = [-750,750]^2 (paper Table)
+# Ground users: 50 GUEs per site, scattered uniformly in a disk of radius
+# ISD/2 = 250 m around each of the 19 site locations (deviation from the
+# paper's uniform deployment over QG - requested for the comparison study).
 # ----------------------------------------------------------------------
-QG = [-750.0, 750.0]
-gue_count = 500
+QG = [-750.0, 750.0]                # paper region (kept for reference)
+GUE_PER_SITE = 50
+GUE_CLUSTER_RADIUS = ISD / 2.0      # 250 m
+gue_count = len(SITES) * GUE_PER_SITE   # 19 * 50 = 950
+
+
+def sample_gue_coords():
+    """Uniformly scatter GUE_PER_SITE GUEs in a disk around each site."""
+    points = []
+    for x, y in SITES:
+        for _ in range(GUE_PER_SITE):
+            r = GUE_CLUSTER_RADIUS * math.sqrt(rng.uniform())
+            a = rng.uniform(0.0, 2.0 * math.pi)
+            points.append((x + r * math.cos(a), y + r * math.sin(a)))
+    return points
+
+
+# ----------------------------------------------------------------------
+# UAV corridor positions: one fixed pool of UAV_POOL_MAX positions per
+# corridor.  A network with uavs_per_corridor <= UAV_POOL_MAX takes the
+# first positions, so the 10-UAV/corridor comparison network contains the
+# 3-UAV/corridor positions (same deployment, only the UAV count changes).
+# ----------------------------------------------------------------------
+UAV_POOL_MAX = 10
+
+
+def sample_uav_coords():
+    pool = []
+    for cxmin, cxmax, cymin, cymax in UAV_corridors:
+        pool.append([(rng.uniform(cxmin, cxmax), rng.uniform(cymin, cymax))
+                     for _ in range(UAV_POOL_MAX)])
+    return pool
 
 # ----------------------------------------------------------------------
 # Channel (paper Table)
