@@ -93,10 +93,10 @@ weighted-Talmud rule activates.
 | `fig6_baseline_vs_optimized.png` | θ = 0 baseline vs Algorithm 3 |
 | `fig7_uav_unsatisfied_vs_delay.png` | % UAVs below `R_min^u` vs cell delay deadline `D_cell` |
 | `fig8_alloc_regimes.png` | Algorithm 2 allocation regimes at `θ*` (water-filling vs weighted-Talmud scarcity/relative-abundance) |
-| `fig9_scarcity_cdf.png` | Scenario (A) `F_b > N_b`, `N_b ≤ F_b/2` (Talmud scarcity) — CDF of GUE/UAV throughput |
+| `fig9_scarcity_cdf.png` | Scenario (A) `F_b > N_b`, `N_b ≤ F_b/2` (Talmud scarcity) — CDF of GUE/UAV throughput; blue/red = 3 UAVs/corridor, green/olive dash-dot = 10 UAVs/corridor |
 | `fig10_scarcity_prb_allocation.png` | Scenario (A) — per-cell claim / half-claim / allocated PRBs (rep. cell, `λ*`) |
 | `fig11_scarcity_uav_unsatisfied_vs_delay.png` | Scenario (A) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style; scarcity UAVs fixed at the θ=0 reference; gray θ=0, blue θ* 3 UAVs/corridor, green θ* 10 UAVs/corridor) |
-| `fig12_relative_abundance_cdf.png` | Scenario (B) `F_b > N_b`, `N_b > F_b/2` (Talmud relative-abundance) — CDF of GUE/UAV throughput |
+| `fig12_relative_abundance_cdf.png` | Scenario (B) `F_b > N_b`, `N_b > F_b/2` (Talmud relative-abundance) — CDF of GUE/UAV throughput; blue/red = 3 UAVs/corridor, green/olive dash-dot = 10 UAVs/corridor |
 | `fig13_relative_abundance_prb_allocation.png` | Scenario (B) — per-cell claim / half-claim / allocated PRBs (rep. cell, `μ*`) |
 | `fig14_relative_abundance_uav_unsatisfied_vs_delay.png` | Scenario (B) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style; rel.-abundance UAVs fixed at the θ* reference; gray θ=0, blue θ* 3 UAVs/corridor, green θ* 10 UAVs/corridor) |
 
@@ -112,6 +112,12 @@ actually serve the corridor UAVs (see the paragraph below).
 
 Each scenario gets its own CDF (figs 9/12), PRB-allocation (figs 10/13) and
 UAV-unsatisfaction-vs-delay (figs 11/14, same style as Fig 7) figure.
+Figs 9/12 additionally overlay the same per-scenario CDFs computed on the
+**10 UAVs/corridor** comparison network (same reference state, same 1000
+realizations): in scenario (A) the extra UAV load pushes the UAV mean from
+1.69 to 1.43 Mbps (claims satisfied 9.3% → 7.1%), in scenario (B) from
+7.29 to 7.04 Mbps (83.2% → 77.8%); the GUE CDFs are nearly unchanged since
+the GUE deployment is identical.
 Scenario (A) can satisfy only ~9.3% of UAV claims — the scarcity phase
 `x_e = min(c_e/2, λω_e)` (Eq. 33) caps every user at half its claim; the
 representative cell has `F_b = 1268`, `λ* = 12.8`. Scenario (B) satisfies

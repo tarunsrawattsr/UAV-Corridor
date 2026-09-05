@@ -300,6 +300,38 @@
         78.7,
         77.1
       ]
+    },
+    "scenario_results": {
+      "scarcity": {
+        "label": "$F_b > N_b$, $N_b \\leq F_b/2$ (Talmud scarcity)",
+        "cdf_points": {
+          "gue": 402429,
+          "uav": 39206
+        },
+        "mean_gue_rate_mbps": 2.356746868732625,
+        "mean_uav_rate_mbps": 1.429333147603435,
+        "median_uav_rate_mbps": 0.8775840069394226,
+        "claims_satisfied_pct": 7.053,
+        "full_claim_pct": 0.0,
+        "prb_share_pct": 15.921,
+        "meet_rmin_pct": 0.0,
+        "n_uav_samples": 39206
+      },
+      "relative_abundance": {
+        "label": "$F_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)",
+        "cdf_points": {
+          "gue": 210247,
+          "uav": 11580
+        },
+        "mean_gue_rate_mbps": 4.971453467108623,
+        "mean_uav_rate_mbps": 7.036128360807337,
+        "median_uav_rate_mbps": 7.049311646094621,
+        "claims_satisfied_pct": 77.814,
+        "full_claim_pct": 0.0,
+        "prb_share_pct": 16.281,
+        "meet_rmin_pct": 0.0,
+        "n_uav_samples": 11580
+      }
     }
   },
   "alloc_regime_results": {

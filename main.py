@@ -858,32 +858,7 @@ SCEN_FIG_BASE = {
 }
 
 # ---- fig {base}: individual throughput CDF per scenario ------------------
-for r in scen_order:
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for utype, color, ls, nm in [("GroundUser", "tab:blue", "--", "GUE"),
-                                 ("UAV", "tab:red", "-", "UAV")]:
-        data = scen_rates[r][utype]
-        if data:
-            x, y = empirical_cdf(data)
-            ax.plot(np.asarray(x) / 1e6, y, color=color, linestyle=ls,
-                    linewidth=2, label=nm)
-    ax.set_xlabel("User downlink throughput (Mbps)")
-    ax.set_ylabel("CDF")
-    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
-                 f"CDF of downlink throughput "
-                 f"({MONTE_CARLO_REALIZATIONS} channel realizations)",
-                 fontsize=10)
-    ax.grid(alpha=0.3)
-    ax.legend()
-    ax.set_xlim(left=0)
-    all_data = np.concatenate([scen_rates[r]["GroundUser"],
-                               scen_rates[r]["UAV"]]) / 1e6
-    ax.set_xlim(0, np.percentile(all_data, 99.5) * 1.15)
-    fig.tight_layout()
-    fig.savefig(os.path.join(
-        RESULTS_DIR,
-        f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
-    plt.close(fig)
+# (drawn below, after the 10-UAV/corridor scenario CDFs are computed)
 
 # ---- fig {base+1}: individual PRB allocation per scenario -----------------
 for r in scen_order:
@@ -967,6 +942,79 @@ stat10_baseline, stat10_optimized = delay_sweep(umac10, model10, theta10_0,
                                                 theta10_opt, scenario10_ids)
 perf10 = perf_metrics(umac10, model10)
 
+# Per-scenario CDF / UAV rates on the comparison network, at the same
+# per-regime references as the primary network (scarcity @ theta=0,
+# relative-abundance @ theta*) — feeds Figs 9/12 (third series).
+print(f"Monte-Carlo CDF (10 UAVs/corridor, per-scenario references) ...")
+SCEN_REF10 = {"scarcity": theta10_0, "relative_abundance": theta10_opt}
+scen10_rates = {}
+scen10_uav = {}
+for r in scen_order:
+    ref = SCEN_REF10[r]
+    for bs in umac10.basestations:
+        bs.theta = ref[bs.ID]
+        bs.delay = D_CELL
+    all_rates, all_uav = scenario_monte_carlo(umac10, model10,
+                                              MONTE_CARLO_REALIZATIONS)
+    scen10_rates[r] = all_rates[r]
+    scen10_uav[r] = all_uav[r]
+scen10_uav_metrics = {}
+for r in scen_order:
+    su = scen10_uav[r]
+    scen10_uav_metrics[r] = {
+        "claims_satisfied_pct": (100.0 * su["alloc_sum"] / su["claim_sum"]
+                                 if su["claim_sum"] > 0 else 0.0),
+        "full_claim_pct": (100.0 * su["n_full_claim"] / su["n_uav"]
+                           if su["n_uav"] else 0.0),
+        "prb_share_pct": (100.0 * su["alloc_sum"] / su["alloc_total"]
+                          if su["alloc_total"] > 0 else 0.0),
+        "meet_rmin_pct": (100.0 * su["n_meet_rmin"] / su["n_uav"]
+                          if su["n_uav"] else 0.0),
+        "n_uav_samples": su["n_uav"],
+    }
+
+# ---- fig {base}: individual throughput CDF per scenario (3 vs 10 UAVs) ---
+for r in scen_order:
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for utype, color, ls, nm, n_uav, lw, mk in [
+            ("GroundUser", "tab:blue", "--", "GUE", uav_count, 2.4, None),
+            ("UAV", "tab:red", "-", "UAV", uav_count, 2.4, None),
+            ("GroundUser", "tab:green", "-.", "GUE", UAV10_PER_CORRIDOR,
+             1.6, "^"),
+            ("UAV", "tab:olive", "-.", "UAV", UAV10_PER_CORRIDOR,
+             1.6, "v")]:
+        data = scen_rates[r][utype] if n_uav == uav_count \
+            else scen10_rates[r][utype]
+        if data:
+            x, y = empirical_cdf(data)
+            x = np.asarray(x) / 1e6
+            ax.plot(x, y, color=color, linestyle=ls, linewidth=lw,
+                    marker=mk, markersize=5,
+                    markevery=max(1, len(x) // 20),
+                    label=rf"{nm} ({n_uav} UAVs/corridor)")
+    ax.set_xlabel("User downlink throughput (Mbps)")
+    ax.set_ylabel("CDF")
+    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\n"
+                 f"CDF of downlink throughput "
+                 f"({MONTE_CARLO_REALIZATIONS} realizations per curve, "
+                 f"{uav_count} vs {UAV10_PER_CORRIDOR} UAVs/corridor)\n"
+                 "Reference: "
+                 + ("$\\theta=0$" if r == "scarcity" else "$\\theta^*$"),
+                 fontsize=10)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+    ax.set_xlim(left=0)
+    all_data = np.concatenate([scen_rates[r]["GroundUser"],
+                               scen_rates[r]["UAV"],
+                               scen10_rates[r]["GroundUser"],
+                               scen10_rates[r]["UAV"]]) / 1e6
+    ax.set_xlim(0, np.percentile(all_data, 99.5) * 1.15)
+    fig.tight_layout()
+    fig.savefig(os.path.join(
+        RESULTS_DIR,
+        f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
+    plt.close(fig)
+
 for r in scen_order:
     base_vals = [s[r] for s in stat_baseline]
     opt_vals = [s[r] for s in stat_optimized]
@@ -1013,6 +1061,21 @@ for r in scen_order:
                                       if sr["UAV"] else 0.0),
         **{k: round(v, 3) for k, v in m.items()},
     }
+uav10_results = {}
+for r in scen_order:
+    sr10 = scen10_rates[r]
+    m10 = scen10_uav_metrics[r]
+    uav10_results[r] = {
+        "label": SCEN_NICE[r][1],
+        "cdf_points": {"gue": len(sr10["GroundUser"]), "uav": len(sr10["UAV"])},
+        "mean_gue_rate_mbps": float(np.mean(sr10["GroundUser"]) / 1e6
+                                    if sr10["GroundUser"] else 0.0),
+        "mean_uav_rate_mbps": float(np.mean(sr10["UAV"]) / 1e6
+                                    if sr10["UAV"] else 0.0),
+        "median_uav_rate_mbps": float(np.median(sr10["UAV"]) / 1e6
+                                      if sr10["UAV"] else 0.0),
+        **{k: round(v, 3) for k, v in m10.items()},
+    }
 print("\nScenario demonstration (Algorithm 2 states):")
 for r in scen_order:
     s = scenario_results[r]
@@ -1032,6 +1095,12 @@ for r in scen_order:
     print(f"      figures: fig{fig_base}_{SCEN_PREFIX[r]}_cdf.png, "
           f"fig{fig_base+1}_{SCEN_PREFIX[r]}_prb_allocation.png, "
           f"fig{fig_base+2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png")
+    s10 = uav10_results[r]
+    print(f"      10 UAVs/corridor: mean GUE={s10['mean_gue_rate_mbps']:.2f} "
+          f"Mbps | UAV={s10['mean_uav_rate_mbps']:.2f} Mbps | "
+          f"claims {s10['claims_satisfied_pct']:.1f}% | "
+          f"PRB share {s10['prb_share_pct']:.1f}% | "
+          f"meet Rmin={s10['meet_rmin_pct']:.1f}%")
 
 # ======================================================================
 # 4. Summary
@@ -1088,6 +1157,7 @@ summary = {
             r: [round(v, 3) for v in [s[r] for s in stat10_optimized]]
             for r in DELAY_REGIMES
         },
+        "scenario_results": uav10_results,
     },
     "alloc_regime_results": {
         r: {k: (round(v, 3) if isinstance(v, float) else v)
