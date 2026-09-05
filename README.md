@@ -99,7 +99,8 @@ as gold triangles with IDs.
 | `fig4_throughput_cdf.png` | CDF per user type (GUE/UAV) × PRB regime (`F_b ≤ N_b`, `F_b > N_b`) |
 | `fig5_prb_allocation.png` | Per-cell PRB allocation (claims vs allocated vs equal) |
 | `fig6_baseline_vs_optimized.png` | θ = 0 baseline vs Algorithm 3 |
-| `fig7_uav_unsatisfied_vs_delay.png` | % UAVs below `R_min^u` vs cell delay deadline `D_cell` |
+| `fig7_uav_unsatisfied_vs_delay.png` | % UAVs below `R_min^u` vs cell delay deadline `D_cell` — **updated** overall 3 vs 10 UAVs/corridor (gray `θ=0`, blue `θ*` 3 UAVs/corridor, green dash-dot ▲ `θ*` 10 UAVs/corridor) |
+| `fig7b_10uav_uav_unsatisfied_vs_delay.png` | Dedicated 10-UAV overall version of Fig 7 (same axes, 40 UAVs total; gray `θ=0`, blue `θ*`) — identical to Fig 15 |
 | `fig8_alloc_regimes.png` | Algorithm 2 allocation regimes at `θ*` (water-filling vs weighted-Talmud scarcity/relative-abundance) |
 | `fig9_scarcity_cdf.png` | Scenario (A) `F_b > N_b`, `N_b ≤ F_b/2` (Talmud scarcity) — CDF of GUE/UAV throughput; blue/red = 3 UAVs/corridor, green/olive dash-dot = 10 UAVs/corridor |
 | `fig10_scarcity_prb_allocation.png` | Scenario (A) — per-cell claim / half-claim / allocated PRBs (rep. cell, `λ*`) |
@@ -107,6 +108,7 @@ as gold triangles with IDs.
 | `fig12_relative_abundance_cdf.png` | Scenario (B) `F_b > N_b`, `N_b > F_b/2` (Talmud relative-abundance) — CDF of GUE/UAV throughput; blue/red = 3 UAVs/corridor, green/olive dash-dot = 10 UAVs/corridor |
 | `fig13_relative_abundance_prb_allocation.png` | Scenario (B) — per-cell claim / half-claim / allocated PRBs (rep. cell, `μ*`) |
 | `fig14_relative_abundance_uav_unsatisfied_vs_delay.png` | Scenario (B) — % UAVs below `R_min^u` vs delay deadline (Fig-7 style; rel.-abundance UAVs fixed at the θ* reference; gray θ=0, blue θ* 3 UAVs/corridor, green θ* 10 UAVs/corridor) |
+| `fig15_10uav_uav_unsatisfied_vs_delay.png` | Overall 10-UAV counterpart of Fig 7 (same axes, 40 UAVs total; gray `θ=0`, blue `θ*`) — alias of Fig 7b |
 
 ### Requested deficit scenarios (Figs 9–14, one figure set per scenario)
 
@@ -174,13 +176,19 @@ Fig 8 shows (a) the cell distribution across regimes, and per-cell claim /
 half-claim / allocated PRBs for one representative cell of each regime,
 with the bisection parameters `ν*`, `λ*`, `μ*` (Eqs. 31, 33, 34).
 
-### Delay-deadline sweep (Fig 7)
+### Delay-deadline sweep (Fig 7 — updated, plus Fig 15)
 
 The delay requirement `D_cell` enters the model through the GUE PRB
 reservation `N_b^GUE,min` (Eq. 14 → Eq. 15), which raises the demand `F_b`
 and pushes more cells into the deficit regime where UAV claims are
-under-served. Fig 7 sweeps `D_cell` (keeping the optimized tilts `θ*`)
+under-served. **Fig 7** sweeps `D_cell` (keeping the optimized tilts `θ*`)
 and reports the % of UAVs whose achieved rate is below `R_min^u = 10 Mbps`
-for the θ = 0 baseline and Algorithm 3. A stricter (smaller) deadline
-increases UAV unsatisfaction (baseline ≈100% everywhere; Algorithm 3
-27.7% → 32.7% → 27.5% across the sweep, 5–200 ms).
+for the θ = 0 baseline and Algorithm 3. **Updated:** Fig 7 now overlays the
+10-UAVs/corridor network (same style as Figs 11/14 — gray `θ=0` dashed,
+blue `θ*` solid for 3 UAVs/corridor, green dash-dot ▲ for 10 UAVs/corridor)
+so the corridor-load limit is visible in one place. A stricter (smaller)
+deadline increases UAV unsatisfaction (3-UAV baseline ≈100% everywhere;
+3-UAV Algorithm 3 27.7% → 32.7% → 27.5% across 5–200 ms; 10-UAV Algorithm 3
+≈96–100% unsatisfied overall — the same green curve shown alone in the
+**new Fig 15 / Fig 7b**: dedicated 10-UAV overall sweep, `θ=0` vs `θ*`, 40
+UAVs total).

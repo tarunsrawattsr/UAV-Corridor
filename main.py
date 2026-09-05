@@ -956,6 +956,40 @@ stat10_baseline, stat10_optimized = delay_sweep(umac10, model10, theta10_0,
                                                 theta10_opt, scenario10_ids)
 perf10 = perf_metrics(umac10, model10)
 
+# ---- Fig 7 (updated): overall with 10-UAV overlay + Fig 15: 10-UAV standalone ----
+# Updated Fig 7 now overlays the 10-UAVs/corridor optimized curve (green dash-dot)
+# analogous to Figs 11/14; Fig 15 is the dedicated 10-UAV overall figure.
+unsat10_baseline = [s["all"] for s in stat10_baseline]
+unsat10_optimized = [s["all"] for s in stat10_optimized]
+fig, ax = plt.subplots(figsize=(8, 5))
+plot_unsatisfaction_vs_delay(
+    ax, unsat_baseline, unsat_optimized,
+    f"Unsatisfied UAVs vs cell delay deadline "
+    f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
+    f"{N_DELAY_REAL} realizations per point)\\n"
+    f"Overall — 3 vs 10 UAVs/corridor",
+    extra_series=[(unsat10_optimized,
+                   dict(color="tab:green", linestyle="-.", marker="^", markersize=6),
+                   rf"Algorithm 3 ($\theta^*$, {UAV10_PER_CORRIDOR} UAVs/corridor)")])
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
+plt.close(fig)
+
+fig, ax = plt.subplots(figsize=(8, 5))
+plot_unsatisfaction_vs_delay(
+    ax, unsat10_baseline, unsat10_optimized,
+    f"Unsatisfied UAVs vs cell delay deadline "
+    f"($R_{{min}}^u$={UAV_MIN_DOWNLINK_RATE/1e6:.0f} Mbps, "
+    f"{N_DELAY_REAL} realizations per point)\\n"
+    f"10 UAVs/corridor (40 UAVs total) — overall")
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig15_10uav_uav_unsatisfied_vs_delay.png"), dpi=150)
+plt.close(fig)
+# Alias for discoverability (same figure under Fig-7 naming)
+import shutil as _shutil
+_shutil.copy(os.path.join(RESULTS_DIR, "fig15_10uav_uav_unsatisfied_vs_delay.png"),
+             os.path.join(RESULTS_DIR, "fig7b_10uav_uav_unsatisfied_vs_delay.png"))
+
 # Per-scenario CDF / UAV rates on the comparison network, at the same
 # per-regime references as the primary network (scarcity @ theta=0,
 # relative-abundance @ theta*) — feeds Figs 9/12 (third series).
