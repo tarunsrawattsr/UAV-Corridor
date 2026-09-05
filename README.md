@@ -44,8 +44,12 @@ specify are set to representative values and are labeled in `config.py`:
   reliably drives the UAV-corridor constraint to feasibility. κ=3 (repo
   default) converges but leaves UAV rates below `R_min^u`.
 - `uav_count = 3` per corridor (original repo); the paper discretizes
-  corridor points but does not give an exact count (comparison run uses
-  `UAV_POOL_MAX = 10` per corridor — see Fig 11/14 below).
+  corridor points but does not give an exact count. UAVs are placed
+  **non-overlapping**: each 800 m × 40 m corridor is split into `UAV_POOL_MAX = 10`
+  equal 80 m slots along y, one UAV per slot (jittered within the middle 40 m,
+  random across the 40 m width, ≥40 m separation); `uav_count = 3` uses slots
+  0, 4, 9 so the 3-UAV network is a subset of the 10-UAV comparison network
+  (see Fig 1 and Figs 11/14).
 - `GUE_PER_SITE = 50` and `GUE_CLUSTER_RADIUS = ISD/2 = 250 m`, i.e.
   **950 GUEs** (50 per site, uniform disk around each of the 19 sites).
   This replaces the paper's uniform-over-`QG = [-750,750]²` deployment at
@@ -66,26 +70,30 @@ Output figures and machine-readable summary are written to `results/`.
 
 | Metric (same channel realization) | θ = 0 baseline | Algorithm 3 |
 |---|---|---|
-| GUE mean throughput | 4.69 Mbps | **11.84 Mbps** |
-| UAV mean throughput | 2.61 Mbps | **7.25 Mbps** |
-| UAV **min** throughput | 0.29 Mbps | **1.19 Mbps** |
-| UAVs meeting `R_min^u = 10 Mbps` | 0% | **58.3%** |
-| Cells with `F_b > N_b` (deficit) | 37 | 9 |
+| GUE mean throughput | 4.67 Mbps | **12.01 Mbps** |
+| UAV mean throughput | 3.85 Mbps | **6.97 Mbps** |
+| UAV **min** throughput | 0.61 Mbps | **1.14 Mbps** |
+| UAVs meeting `R_min^u = 10 Mbps` | 0% | **50.0%** |
+| Cells with `F_b > N_b` (deficit) | 38 | 7 |
 
 (With the denser 950-GUE deployment the tilt-only Algorithm 3 can no longer
 satisfy every corridor UAV — see Figs 11/14 for the regime-wise picture.)
 
 Algorithm 3 converges in 6 outer iterations (tilt delta → 0°, association
 switches → 0, PRB delta → 0). Per-user CDF (1000 channel realizations)
-shows the feasible regime `F_b ≤ N_b` achieves ~13.2 Mbps (GUE) / 10.25 Mbps
-(UAV) mean vs 5.6 / 6.9 Mbps in the deficit regime `F_b > N_b`, where the
-weighted-Talmud rule activates.
+shows the feasible regime `F_b ≤ N_b` achieves ~13.1 Mbps (GUE) / 10.24 Mbps
+(UAV) mean vs 5.9 / 6.8 Mbps in the deficit regime `F_b > N_b`, where the
+weighted-Talmud rule activates. UAVs are placed **non-overlapping** inside each
+corridor (800 m corridor split into 10 equal 80 m slots, one UAV per slot with
+≥40 m separation, random across the 40 m width; the 3-UAV/corridor network uses
+slots 0, 4, 9 so it is a subset of the 10-UAV/corridor pool) and shown in Fig 1
+as gold triangles with IDs.
 
 ### Result figures (`results/`)
 
 | File | Content |
 |---|---|
-| `fig1_system_model.png` | Simulated deployment (57 BSs, 950 GUEs = 50 per site in 250 m disks, corridors, UAVs; dashed square = paper region `Q_G`) |
+| `fig1_system_model.png` | Simulated deployment (57 BSs, 950 GUEs = 50 per site in 250 m disks, 4 corridors, **non-overlapping UAVs** — one per 80 m slot, ≥40 m apart, gold ▲ with IDs; dashed square = paper region `Q_G`) |
 | `fig2_convergence.png` | Algorithm 3 convergence (tilt / association / PRB) |
 | `fig3_tilts.png` | Optimized vertical tilts per site |
 | `fig4_throughput_cdf.png` | CDF per user type (GUE/UAV) × PRB regime (`F_b ≤ N_b`, `F_b > N_b`) |
@@ -104,8 +112,8 @@ weighted-Talmud rule activates.
 
 | Scenario | Reference | Criterion | Rep. cell | Mean GUE rate | Mean UAV rate | UAV claims satisfied | Full claim | UAVs meeting `R_min^u` |
 |---|---|---|---|---|---|---|---|---|
-| (A) Talmud scarcity | θ = 0 (baseline) | `F_b > N_b`, `N_b ≤ F_b/2` (Eq. 33) | BS 0, F_b = 1268, 16 GUEs + 3 UAVs | 2.40 Mbps | 1.69 Mbps | 9.3% | 0% | 0% |
-| (B) Talmud relative-abundance | θ* (optimized) | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | BS 43, F_b = 356, 6 UAVs | 5.69 Mbps | 7.29 Mbps | 83.2% | 0% | 0% |
+| (A) Talmud scarcity | θ = 0 (baseline) | `F_b > N_b`, `N_b ≤ F_b/2` (Eq. 33) | BS 38, F_b = 1535, 20 GUEs + 2 UAVs | 2.42 Mbps | 1.88 Mbps | 10.8% | 0% | 0% |
+| (B) Talmud relative-abundance | θ* (optimized) | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | BS 0, F_b = 409, 0 GUEs + 6 UAVs | 5.93 Mbps | 7.42 Mbps | 82.2% | 0% | 0% |
 
 Each regime is demonstrated at the reference state where its cells
 actually serve the corridor UAVs (see the paragraph below).
@@ -114,17 +122,16 @@ Each scenario gets its own CDF (figs 9/12), PRB-allocation (figs 10/13) and
 UAV-unsatisfaction-vs-delay (figs 11/14, same style as Fig 7) figure.
 Figs 9/12 additionally overlay the same per-scenario CDFs computed on the
 **10 UAVs/corridor** comparison network (same reference state, same 1000
-realizations): in scenario (A) the extra UAV load pushes the UAV mean from
-1.69 to 1.43 Mbps (claims satisfied 9.3% → 7.1%), in scenario (B) from
-7.29 to 7.04 Mbps (83.2% → 77.8%); the GUE CDFs are nearly unchanged since
-the GUE deployment is identical.
-Scenario (A) can satisfy only ~9.3% of UAV claims — the scarcity phase
+realizations, same non-overlapping slotted positions): in scenario (A) the
+extra UAV load pushes the UAV mean from 1.88 to 1.22 Mbps (claims satisfied
+10.8% → 5.6%), in scenario (B) from 7.42 to 6.19 Mbps (82.2% → 67.6%); the GUE
+CDFs are nearly unchanged since the GUE deployment is identical.
+Scenario (A) can satisfy only ~10.8% of UAV claims — the scarcity phase
 `x_e = min(c_e/2, λω_e)` (Eq. 33) caps every user at half its claim; the
-representative cell has `F_b = 1268`, `λ* = 12.8`. Scenario (B) satisfies
-~83.2% of UAV claims via `x_e = c_e − min(c_e/2, μ/ω_e)` (Eq. 34) at
-`F_b = 356`, `μ* = 28.7`, yet in **both** cases 0% of UAVs reach `R_min^u`
-because the Talmud rule spreads the deficit proportionally instead of
-protecting the corridor constraint.
+representative cell has `F_b = 1535`. Scenario (B) satisfies ~82.2% of UAV
+claims via `x_e = c_e − min(c_e/2, μ/ω_e)` (Eq. 34) at `F_b = 409`, yet in
+**both** cases 0% of UAVs reach `R_min^u` because the Talmud rule spreads the
+deficit proportionally instead of protecting the corridor constraint.
 
 *Reference states.* With 50 GUEs clustered around each site, the two Talmud
 deficit regimes of the corridor cells live at *different* deployment states:
@@ -133,8 +140,12 @@ UAVs are served by relative-abundance cells (partly UAV-only cells). Each
 regime is therefore demonstrated at the reference where its cells carry the
 corridor UAVs — **scarcity at θ = 0**, **relative-abundance at θ*** (both at
 `D_cell`); this also defines the fixed UAV sets of Figs 11/14 (deficit-
-majority vote over 100 channel realizations: scarcity = 11 of 12 UAVs,
-relative-abundance = 12 of 12).
+majority vote over 100 channel realizations: scarcity = 12 of 12 UAVs,
+relative-abundance = 12 of 12; each corridor's UAVs are non-overlapping with
+≥40 m along-corridor separation). The 10-UAV/corridor comparison uses the same
+slotted pool (scarcity = 40 of 40 UAVs; relative-abundance = 0 of 40 — at
+θ* no 10-UAV cell falls in relative-abundance, so its Fig 11 curve is drawn
+and Fig 14 shows "no UAV in this regime").
 
 Fig 11/14 use the same axes as Fig 7 (% UAVs below `R_min^u` vs `D_cell`,
 θ=0 baseline vs Algorithm 3) but count only the UAVs of the given regime
@@ -142,11 +153,11 @@ Fig 11/14 use the same axes as Fig 7 (% UAVs below `R_min^u` vs `D_cell`,
 delay sweep. Each figure also carries a third curve: **Algorithm 3 on a
 comparison network with 10 UAVs per corridor** (40 UAVs total instead of 12,
 same 950-GUE deployment), optimized and swept in exactly the same way
-(scarcity set: 40 of 40 UAVs; relative-abundance set: 20 of 40 UAVs).
-Algorithm 3 lifts the scarcity UAVs from ~100% to ~20–30% unsatisfied for
-3 UAVs/corridor, but the 10-UAV/corridor network stays at ~89–94%
-(scarcity) and ~77–89% (relative-abundance) across the whole delay sweep —
-the corridor-load limit of the tilt-only scheme.
+(scarcity set: 40 of 40 UAVs; relative-abundance set: 0 of 40 UAVs — no cell at θ* in that regime).
+Algorithm 3 lifts the 3-UAV/corridor UAVs from ~100% to ~27–33% unsatisfied
+(identical for both regimes — the same 12 UAVs), but the 10-UAV/corridor
+network stays at ~96–100% (scarcity) across the whole delay sweep and has no
+relative-abundance UAVs — the corridor-load limit of the tilt-only scheme.
 
 ### Allocation regimes (Fig 8)
 
@@ -155,9 +166,9 @@ network at `θ*` (sum(n_e)/sum(c_e) = % of total claimed PRBs granted):
 
 | Regime | Criterion | Cells | Mean `F_b` | sum(n)/sum(c) | UAVs meeting `R_min^u` |
 |---|---|---|---|---|---|
-| Water-filling | `F_b ≤ N_b` (Eqs. 30–31) | 22 | 163 | 157% (surplus) | 100% |
-| Weighted-Talmud, scarcity | `F_b > N_b`, `N_b ≤ F_b/2` (Eq. 33) | 2 | 1416 | 19% | 0% |
-| Weighted-Talmud, relative-abundance | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | 10 | 346 | 79% | 0% |
+| Water-filling | `F_b ≤ N_b` (Eqs. 30–31) | 50 | 132 | 193% (surplus) | 100% |
+| Weighted-Talmud, scarcity | `F_b > N_b`, `N_b ≤ F_b/2` (Eq. 33) | 2 | 958 | 28% | 0% |
+| Weighted-Talmud, relative-abundance | `F_b > N_b`, `N_b > F_b/2` (Eq. 34) | 5 | 340 | 80% | 0% |
 
 Fig 8 shows (a) the cell distribution across regimes, and per-cell claim /
 half-claim / allocated PRBs for one representative cell of each regime,
@@ -172,4 +183,4 @@ under-served. Fig 7 sweeps `D_cell` (keeping the optimized tilts `θ*`)
 and reports the % of UAVs whose achieved rate is below `R_min^u = 10 Mbps`
 for the θ = 0 baseline and Algorithm 3. A stricter (smaller) deadline
 increases UAV unsatisfaction (baseline ≈100% everywhere; Algorithm 3
-18.6% → 29.6% → 23.6% across the sweep).
+27.7% → 32.7% → 27.5% across the sweep, 5–200 ms).

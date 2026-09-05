@@ -22,6 +22,7 @@ import numpy as np
 from config import (
     bs_location, UAV_corridors, UAV_corridor_heights, uav_count, gue_count,
     GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
+    uav_pool_indices,
     UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_MIN_DOWNLINK_RATE, D_CELL,
     MONTE_CARLO_REALIZATIONS,
 )
@@ -90,7 +91,7 @@ def build_network(uavs_per_corridor, gue_coords=None, uav_coords=None):
     v = []
     vid = 1
     for cid, corridor in enumerate(u.corridors):
-        for k in range(uavs_per_corridor):
+        for k in uav_pool_indices(uavs_per_corridor):
             v.append(UAV(corridor=corridor, id=vid,
                          coord=uav_coords[cid][k]))
             vid += 1
@@ -152,7 +153,12 @@ for corridor in umac.corridors:
 ax.scatter([u.coord[0] for u in gues], [u.coord[1] for u in gues],
            s=3, color="tab:blue", alpha=0.45, label="GUEs")
 ax.scatter([u.coord[0] for u in uavs], [u.coord[1] for u in uavs],
-           s=40, marker="x", color="black", label="UAVs")
+           s=60, marker="^", facecolor="gold", edgecolor="black",
+           linewidth=0.8, zorder=4, label=f"UAVs ({uav_count} per corridor)")
+for u in uavs:
+    ax.annotate(str(u.ID), (u.coord[0], u.coord[1]),
+                xytext=(6, 2), textcoords="offset points", fontsize=6,
+                zorder=5)
 ax.add_patch(patches.Rectangle((-750, -750), 1500, 1500, fill=False,
                                edgecolor="tab:gray", linestyle="--"))
 ax.text(-740, 770, "paper region $Q_G$", color="tab:gray", fontsize=8)
@@ -573,7 +579,9 @@ def uav_unsatisfied_stats(umac, model, theta_map, delay_s, scenario_uav_ids):
                             total[r] += 1
                             if rate < UAV_MIN_DOWNLINK_RATE:
                                 fail[r] += 1
-    return {r: 100.0 * fail[r] / max(total[r], 1) for r in DELAY_REGIMES}
+    # NaN (not 0 %) when the regime holds no UAV of the fixed scenario set
+    return {r: (100.0 * fail[r] / total[r] if total[r] else float('nan'))
+            for r in DELAY_REGIMES}
 
 
 def delay_sweep(umac, model, theta0_map, theta_star_map, scenario_uav_ids):
@@ -623,6 +631,12 @@ def plot_unsatisfaction_vs_delay(ax, base_vals, opt_vals, title,
             linewidth=2, label=r"Algorithm 3 ($\theta^*$)")
     if extra_series:
         for vals, style, label in extra_series:
+            if np.all(np.isnan(vals)):
+                # regime empty for this network: keep the legend entry but
+                # state that explicitly instead of drawing a fake 0 % line
+                ax.plot([], [], linewidth=2, **style,
+                        label=label + "\n(no UAV in this regime)")
+                continue
             ax.plot(DELAY_SWEEP_MS, vals, linewidth=2, label=label, **style)
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_xlabel(r"Delay deadline $D_{cell}$ (ms) — max delay a UAV can afford")
@@ -1041,6 +1055,11 @@ for r in scen_order:
         dpi=150)
     plt.close(fig)
 
+def _r3(v):
+    """round to 3 dp, mapping NaN (empty regime) to null in summary.json"""
+    return None if (v is None or np.isnan(v)) else round(float(v), 3)
+
+
 # Scenario summary for the console and summary.json
 scenario_results = {}
 for r in scen_order:
@@ -1134,11 +1153,11 @@ summary = {
     "uav_unsatisfied_pct_baseline": [round(v, 3) for v in unsat_baseline],
     "uav_unsatisfied_pct_optimized": [round(v, 3) for v in unsat_optimized],
     "uav_unsatisfied_pct_by_regime_baseline": {
-        r: [round(v, 3) for v in [s[r] for s in stat_baseline]]
+        r: [_r3(s[r]) for s in stat_baseline]
         for r in DELAY_REGIMES
     },
     "uav_unsatisfied_pct_by_regime_optimized": {
-        r: [round(v, 3) for v in [s[r] for s in stat_optimized]]
+        r: [_r3(s[r]) for s in stat_optimized]
         for r in DELAY_REGIMES
     },
     "uav10_comparison": {
@@ -1150,11 +1169,11 @@ summary = {
             r: len(scenario10_ids[r]) for r in ("scarcity", "relative_abundance")
         },
         "uav_unsatisfied_pct_by_regime_baseline": {
-            r: [round(v, 3) for v in [s[r] for s in stat10_baseline]]
+            r: [_r3(s[r]) for s in stat10_baseline]
             for r in DELAY_REGIMES
         },
         "uav_unsatisfied_pct_by_regime_optimized": {
-            r: [round(v, 3) for v in [s[r] for s in stat10_optimized]]
+            r: [_r3(s[r]) for s in stat10_optimized]
             for r in DELAY_REGIMES
         },
         "scenario_results": uav10_results,

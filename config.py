@@ -83,11 +83,31 @@ UAV_POOL_MAX = 10
 
 
 def sample_uav_coords():
+    """Non-overlapping UAV positions per corridor.
+
+    Each corridor is divided along its length into UAV_POOL_MAX equal slots
+    and one UAV is placed in each slot (random across the corridor width,
+    jittered within the middle half of the slot), so that any two UAVs of
+    the same corridor are at least half a slot (40 m for an 800 m corridor)
+    apart and never overlap.
+    """
     pool = []
     for cxmin, cxmax, cymin, cymax in UAV_corridors:
-        pool.append([(rng.uniform(cxmin, cxmax), rng.uniform(cymin, cymax))
-                     for _ in range(UAV_POOL_MAX)])
+        slot = (cymax - cymin) / UAV_POOL_MAX
+        pts = []
+        for k in range(UAV_POOL_MAX):
+            yc = cymin + (k + 0.5) * slot
+            pts.append((rng.uniform(cxmin, cxmax),
+                        yc + rng.uniform(-0.25 * slot, 0.25 * slot)))
+        pool.append(pts)
     return pool
+
+
+def uav_pool_indices(n):
+    """Indices of n evenly spread slots out of the UAV_POOL_MAX pool, so a
+    smaller network uses a subset of the larger network's UAV positions."""
+    n = min(n, UAV_POOL_MAX)
+    return [int(round(v)) for v in np.linspace(0, UAV_POOL_MAX - 1, n)]
 
 # ----------------------------------------------------------------------
 # Channel (paper Table)
