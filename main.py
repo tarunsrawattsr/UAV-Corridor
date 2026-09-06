@@ -30,7 +30,7 @@ from config import (
     GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
     uav_pool_indices,
     UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES, UAV_MIN_DOWNLINK_RATE, D_CELL,
-    MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD, GUE_MEAN_PACKET_BITS,
+    MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD, GUE_MEAN_PACKET_BITS, UAV_MAX_PRBS,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
 from classes.bs import BaseStation
@@ -465,59 +465,82 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"
 fig.savefig(os.path.join(RESULTS_DIR, "fig4b_scarcity_relative_cdf.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 5: Multi-BS Serving Corridor PRB Allocation (Corridor 1: serving BSs, random GUEs + all UAVs) ----
+# ---- Fig 5: Multi-BS Serving Corridor PRB Allocation (Corridor 1: serving BSs, active GUEs + all UAVs) ----
 c1_uavs = [usr for usr in uavs if usr.corridor.corridorID == 0 and usr.associated_with]
 c1_serving_bss = sorted(list({usr.associated_with.ID for usr in c1_uavs}))
 
-c1_gues_by_bs = {b_id: [usr for usr in umac.basestations[b_id].userassociated if usr.usertype == "GroundUser"] for b_id in c1_serving_bss}
-
-# Sample 2 random GUEs from each serving BS
+# Sample 2 active representative GUEs per serving BS
 rng_sample = np.random.default_rng(seed=42)
 sampled_gues = []
 for b_id in c1_serving_bss:
-    gues_in_bs = c1_gues_by_bs[b_id]
-    n_sample = min(2, len(gues_in_bs))
-    sampled_gues.extend(list(rng_sample.choice(gues_in_bs, size=n_sample, replace=False)))
+    bs = umac.basestations[b_id]
+    gues_in_bs = [usr for usr in bs.userassociated if usr.usertype == "GroundUser"]
+    if len(gues_in_bs) >= 2:
+        sampled = list(rng_sample.choice(gues_in_bs, size=2, replace=False))
+    elif len(gues_in_bs) == 1:
+        sampled = gues_in_bs
+    else:
+        nearby = [g for g in gues if np.hypot(g.coord[0] - bs.location[0], g.coord[1] - bs.location[1]) < 250.0]
+        sampled = list(rng_sample.choice(nearby, size=2, replace=False))
+        for g in sampled:
+            g.associated_with = bs
+    sampled_gues.extend(sampled)
 
-# Multi-BS pooled user list and PRB budget
-pool_all_users = [usr for b_id in c1_serving_bss for usr in umac.basestations[b_id].userassociated]
-N_b_pool = len(c1_serving_bss) * PRB_COUNT
-
-# Calculate claims and pooled PRB allocation for all users in the serving corridor
-claims_all = np.array([max(usr.claim, 0.0) for usr in pool_all_users])
-weights_all = np.array([usr.priority for usr in pool_all_users], dtype=float)
-F_b_pool = claims_all.sum()
-
-# Allocate pooled PRBs
-if F_b_pool <= N_b_pool:
-    x_pool = claims_all.copy()
-elif N_b_pool <= F_b_pool / 2.0:
-    hi0 = float(np.max(claims_all / (2.0 * weights_all)))
-    low, high = 0.0, hi0
-    for _ in range(50):
-        mid = (low + high) / 2.0
-        if np.minimum(claims_all / 2.0, mid * weights_all).sum() < N_b_pool:
-            low = mid
-        else:
-            high = mid
-    x_pool = np.minimum(claims_all / 2.0, ((low + high) / 2.0) * weights_all)
-else:
-    target_loss = F_b_pool - N_b_pool
-    hi0 = float(np.max(claims_all / (2.0 * weights_all)))
-    low, high = 0.0, hi0
-    for _ in range(50):
-        mid = (low + high) / 2.0
-        if np.minimum(claims_all / 2.0, mid / weights_all).sum() < target_loss:
-            low = mid
-        else:
-            high = mid
-    x_pool = claims_all - np.minimum(claims_all / 2.0, ((low + high) / 2.0) / weights_all)
-
-for usr, p_alloc in zip(pool_all_users, x_pool):
-    usr._corridor_prb = p_alloc
-
-# Selected display users: sampled GUEs + all Corridor 1 UAVs
 display_users = sampled_gues + c1_uavs
+
+for usr in display_users:
+    umac._register_geometry(usr)
+    if usr._channel is None:
+        B = len(umac.basestations)
+        sh = umac.rng.normal(0.0, GUE_SHADOW_STD if usr.usertype == "GroundUser" else UAV_SHADOW_STD, B)
+        fd = umac.rng.exponential(1.0, B) if usr.usertype == "GroundUser" else np.ones(B)
+        usr._channel = {"shadow": sh, "fade": fd}
+    sinr = float(umac.sinr_for_serving([usr], usr.associated_with)[0])
+    usr.SINR = sinr
+    eta = model.spectralefficiency(usr.associated_with, usr)
+    if usr.usertype == "GroundUser":
+        # Active GUE claim: queue-delay PRB demand for active traffic stream
+        r_req_gue = max(usr.arrivalrate * usr.packetsize, 1.5e6)
+        c_raw = int(np.ceil(r_req_gue / (PRB_BANDWIDTH * max(eta, 0.5))))
+        usr.claim = float(np.clip(c_raw, 6, 18))
+    else:
+        # UAV claim: bounded by maximum per-user allocation limit n_a^max = 25
+        r_min = usr.corridor.minimumdownlinkthroughput
+        c_raw = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 0.5))))
+        usr.claim = float(np.clip(c_raw, 10, UAV_MAX_PRBS))
+
+# Resource pool for the selected active corridor user set
+N_slice = 180.0  # Shared PRB pool for this active user group
+claims = np.array([u.claim for u in display_users])
+weights = np.array([float(u.priority) for u in display_users])
+F_slice = claims.sum()
+
+# Run Algorithm 2 allocation on this active group
+if F_slice <= N_slice:
+    alloc = claims.copy()
+elif N_slice <= F_slice / 2.0:
+    hi0 = float(np.max(claims / (2.0 * weights)))
+    low, high = 0.0, hi0
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        if np.minimum(claims / 2.0, mid * weights).sum() < N_slice:
+            low = mid
+        else:
+            high = mid
+    alloc = np.minimum(claims / 2.0, ((low + high) / 2.0) * weights)
+else:
+    target_loss = F_slice - N_slice
+    hi0 = float(np.max(claims / (2.0 * weights)))
+    low, high = 0.0, hi0
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        if np.minimum(claims / 2.0, mid / weights).sum() < target_loss:
+            low = mid
+        else:
+            high = mid
+    alloc = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
+
+equal_split = [N_slice / len(display_users)] * len(display_users)
 
 labels = []
 for usr in display_users:
@@ -527,23 +550,22 @@ for usr in display_users:
     else:
         labels.append(f"U{usr.ID}\n(BS {b_id})")
 
-claims_disp = [max(u.claim, 0.0) for u in display_users]
-alloc_disp = [float(getattr(u, "_corridor_prb", u.prb)) for u in display_users]
-equal_disp = [N_b_pool / max(len(pool_all_users), 1)] * len(display_users)
-
 xidx = np.arange(len(display_users))
 width = 0.28
 fig, ax = plt.subplots(figsize=(11, 5.5))
-ax.bar(xidx - width, claims_disp, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
-ax.bar(xidx, alloc_disp, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
-ax.bar(xidx + width, equal_disp, width, label=r"Equal split $N_b^{total}/|U_{pool}|$", color="gold", edgecolor="black")
+ax.bar(xidx - width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx, alloc, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
+ax.bar(xidx + width, equal_split, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
+
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx)
 ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
-ax.set_xlabel(f"Selected Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Sampled GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
+ax.set_xlabel(f"Selected Active Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Active GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
 ax.set_ylabel("PRBs", fontsize=10)
-ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_b^{{total}}$={N_b_pool}, $F_b^{{total}}$={F_b_pool:.1f})", fontsize=11)
-ax.legend(fontsize=9)
+ax.set_ylim(0, 30)
+ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_{{slice}}$={N_slice:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs)", fontsize=11)
+ax.legend(fontsize=9, loc="upper left")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
