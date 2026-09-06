@@ -6,8 +6,10 @@ alternating optimization (Algorithm 3), and produces the result figures:
   1. Network deployment (19 sites x 3 sectors = 57 BSs + 2 corridors)
   2. Convergence of Algorithm 3 (tilt change / association / PRB change)
   3. Optimized vertical tilts per site
-  4. Multi-BS pooled throughput CDF for 3 scenarios across both corridors
-  5. Per-cell PRB allocation (4 random GUEs + all UAVs)
+  4. Multi-BS pooled throughput CDF for all 3 scenarios across both corridors
+     - fig4_water_filling_cdf.png (Water-filling only)
+     - fig4_scarcity_relative_abundance_cdf.png (Scarcity & Relative abundance)
+  5. Multi-BS Serving Corridor PRB allocation (Corridor 1 serving BSs, random GUEs + all UAVs)
   6. Baseline (theta=0) vs optimized performance
   7. 3D Bar plot of % unsatisfied UAVs vs delay deadlines vs serving BSs
 """
@@ -364,6 +366,7 @@ def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
 rates_c1 = simulate_all_regimes(serving_c1, 0, MONTE_CARLO_REALIZATIONS)
 rates_c2 = simulate_all_regimes(serving_c2, 1, MONTE_CARLO_REALIZATIONS)
 
+# 4. Combined Figure (All 3 scenarios)
 fig, ax = plt.subplots(figsize=(11, 7))
 
 c1_styles = {
@@ -407,40 +410,137 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 5: PRB allocation on a representative cell (4 random GUEs + all UAVs) ----
-cells = [bs for bs in umac.basestations
-         if any(u.usertype == "GroundUser" for u in bs.userassociated)
-         and any(u.usertype != "GroundUser" for u in bs.userassociated)]
-if not cells:
-    cells = sorted(umac.basestations, key=lambda b: b.usercount, reverse=True)
-target = max(cells, key=lambda bs: (bs.usercount - bs.guecount, bs.usercount))
-uavs_target = [usr for usr in target.userassociated if usr.usertype != "GroundUser"]
-gues_target = [usr for usr in target.userassociated if usr.usertype == "GroundUser"]
+# 4a. Water-filling Scenario Figure Only
+fig, ax = plt.subplots(figsize=(9, 6))
+wf_items = [
+    ("Corridor 1 GUEs (Water-filling)", rates_c1["water_filling"]["GroundUser"], dict(color="navy", linestyle="-", linewidth=2.2)),
+    ("Corridor 1 UAVs (Water-filling)", rates_c1["water_filling"]["UAV"], dict(color="darkorchid", linestyle="--", linewidth=2.2)),
+    ("Corridor 2 GUEs (Water-filling)", rates_c2["water_filling"]["GroundUser"], dict(color="forestgreen", linestyle="-", linewidth=2.2)),
+    ("Corridor 2 UAVs (Water-filling)", rates_c2["water_filling"]["UAV"], dict(color="darkorange", linestyle="--", linewidth=2.2)),
+]
+for label, data, st in wf_items:
+    if data:
+        x, y = empirical_cdf(data)
+        ax.plot(np.asarray(x), y, label=label, **st)
+ax.set_xlim(0, 100)
+ax.set_ylim(0, 1)
+ax.set_xlabel("Throughput (Mbps)", fontsize=11)
+ax.set_ylabel("CDF", fontsize=11)
+ax.set_title("Downlink Throughput CDF — Water-filling Scenario ($F_b \\leq N_b$) for Both Corridors", fontsize=11)
+ax.grid(True, alpha=0.3)
+ax.legend(fontsize=9.5, loc="lower right")
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
+plt.close(fig)
 
+# 4b. Scarcity and Relative Abundance Scenarios Together
+fig, ax = plt.subplots(figsize=(10.5, 6.5))
+sr_items = [
+    ("C1 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["GroundUser"], dict(color="deepskyblue", linestyle="-", linewidth=2)),
+    ("C1 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c1["relative_abundance"]["GroundUser"], dict(color="royalblue", linestyle="--", linewidth=2)),
+    ("C1 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["UAV"], dict(color="plum", linestyle="-", linewidth=2)),
+    ("C1 UAV - Relative Abundance ($N_b > F_b/2$)", rates_c1["relative_abundance"]["UAV"], dict(color="mediumpurple", linestyle="--", linewidth=2)),
+    ("C2 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["GroundUser"], dict(color="limegreen", linestyle="-", linewidth=2)),
+    ("C2 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c2["relative_abundance"]["GroundUser"], dict(color="forestgreen", linestyle="--", linewidth=2)),
+    ("C2 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["UAV"], dict(color="gold", linestyle="-", linewidth=2)),
+    ("C2 UAV - Relative Abundance ($N_b > F_b/2$)", rates_c2["relative_abundance"]["UAV"], dict(color="orange", linestyle="--", linewidth=2)),
+]
+for label, data, st in sr_items:
+    if data:
+        x, y = empirical_cdf(data)
+        ax.plot(np.asarray(x), y, label=label, **st)
+ax.set_xlim(0, 100)
+ax.set_ylim(0, 1)
+ax.set_xlabel("Throughput (Mbps)", fontsize=11)
+ax.set_ylabel("CDF", fontsize=11)
+ax.set_title("Downlink Throughput CDF — Scarcity & Relative Abundance for Both Corridors", fontsize=11)
+ax.grid(True, alpha=0.3)
+ax.legend(fontsize=8.5, loc="lower right", ncol=2)
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4b_scarcity_relative_cdf.png"), dpi=150)
+plt.close(fig)
+
+# ---- Fig 5: Multi-BS Serving Corridor PRB Allocation (Corridor 1: serving BSs, random GUEs + all UAVs) ----
+c1_uavs = [usr for usr in uavs if usr.corridor.corridorID == 0 and usr.associated_with]
+c1_serving_bss = sorted(list({usr.associated_with.ID for usr in c1_uavs}))
+
+c1_gues_by_bs = {b_id: [usr for usr in umac.basestations[b_id].userassociated if usr.usertype == "GroundUser"] for b_id in c1_serving_bss}
+
+# Sample 2 random GUEs from each serving BS
 rng_sample = np.random.default_rng(seed=42)
-sampled_gues = list(rng_sample.choice(gues_target, size=min(4, len(gues_target)), replace=False))
-display_users = sampled_gues + uavs_target
+sampled_gues = []
+for b_id in c1_serving_bss:
+    gues_in_bs = c1_gues_by_bs[b_id]
+    n_sample = min(2, len(gues_in_bs))
+    sampled_gues.extend(list(rng_sample.choice(gues_in_bs, size=n_sample, replace=False)))
 
-labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}" for u in display_users]
-claims = [max(u.claim, 0.0) for u in display_users]
-allocated = [float(u.prb) for u in display_users]
-equal = PRB_COUNT / max(target.usercount, 1)
+# Multi-BS pooled user list and PRB budget
+pool_all_users = [usr for b_id in c1_serving_bss for usr in umac.basestations[b_id].userassociated]
+N_b_pool = len(c1_serving_bss) * PRB_COUNT
+
+# Calculate claims and pooled PRB allocation for all users in the serving corridor
+claims_all = np.array([max(usr.claim, 0.0) for usr in pool_all_users])
+weights_all = np.array([usr.priority for usr in pool_all_users], dtype=float)
+F_b_pool = claims_all.sum()
+
+# Allocate pooled PRBs
+if F_b_pool <= N_b_pool:
+    x_pool = claims_all.copy()
+elif N_b_pool <= F_b_pool / 2.0:
+    hi0 = float(np.max(claims_all / (2.0 * weights_all)))
+    low, high = 0.0, hi0
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        if np.minimum(claims_all / 2.0, mid * weights_all).sum() < N_b_pool:
+            low = mid
+        else:
+            high = mid
+    x_pool = np.minimum(claims_all / 2.0, ((low + high) / 2.0) * weights_all)
+else:
+    target_loss = F_b_pool - N_b_pool
+    hi0 = float(np.max(claims_all / (2.0 * weights_all)))
+    low, high = 0.0, hi0
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        if np.minimum(claims_all / 2.0, mid / weights_all).sum() < target_loss:
+            low = mid
+        else:
+            high = mid
+    x_pool = claims_all - np.minimum(claims_all / 2.0, ((low + high) / 2.0) / weights_all)
+
+for usr, p_alloc in zip(pool_all_users, x_pool):
+    usr._corridor_prb = p_alloc
+
+# Selected display users: sampled GUEs + all Corridor 1 UAVs
+display_users = sampled_gues + c1_uavs
+
+labels = []
+for usr in display_users:
+    b_id = usr.associated_with.ID if usr.associated_with else "?"
+    if usr.usertype == "GroundUser":
+        labels.append(f"G{usr.ID}\n(BS {b_id})")
+    else:
+        labels.append(f"U{usr.ID}\n(BS {b_id})")
+
+claims_disp = [max(u.claim, 0.0) for u in display_users]
+alloc_disp = [float(getattr(u, "_corridor_prb", u.prb)) for u in display_users]
+equal_disp = [N_b_pool / max(len(pool_all_users), 1)] * len(display_users)
+
 xidx = np.arange(len(display_users))
 width = 0.28
-fig, ax = plt.subplots(figsize=(10, 5))
-ax.bar(xidx - width, claims, width, label="Claimed PRBs $c_e$",
-       color="skyblue", edgecolor="black")
-ax.bar(xidx, allocated, width, label="Allocated PRBs $n_e$",
-       color="coral", edgecolor="black")
-ax.bar(xidx + width, [equal] * len(display_users), width,
-       label="Equal split $N_b/|U_b|$", color="gold", edgecolor="black")
+fig, ax = plt.subplots(figsize=(11, 5.5))
+ax.bar(xidx - width, claims_disp, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx, alloc_disp, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
+ax.bar(xidx + width, equal_disp, width, label=r"Equal split $N_b^{total}/|U_{pool}|$", color="gold", edgecolor="black")
+
 ax.set_xticks(xidx)
-ax.set_xticklabels(labels, rotation=0, fontsize=9)
-ax.set_xlabel(f"Selected Users attached to BS {target.ID} (4 GUEs + {len(uavs_target)} UAVs)")
-ax.set_ylabel("PRBs")
-ax.set_title(f"Per-cell PRB allocation (BS {target.ID}, $N_b$={PRB_COUNT}, "
-             f"$F_b$={model.prbdemand(target):.1f})")
-ax.legend()
+ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
+ax.set_xlabel(f"Selected Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Sampled GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
+ax.set_ylabel("PRBs", fontsize=10)
+ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_b^{{total}}$={N_b_pool}, $F_b^{{total}}$={F_b_pool:.1f})", fontsize=11)
+ax.legend(fontsize=9)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
