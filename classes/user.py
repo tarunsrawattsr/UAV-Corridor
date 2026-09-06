@@ -159,12 +159,12 @@ class GroundUser:
 class UAVcorridor:
     """One of the N_U vertical aerial corridors Q_u (paper Table)."""
 
-    def __init__(self, height: float, coord: list[float], corridorID: int):
+    def __init__(self, height: float, coord: list[float], corridorID: int, minthroughput: float = None):
         self._height = float(height)
         self._coord = [float(v) for v in coord]
         self._corridorID = corridorID
         self._users: "list[UAV]" = []
-        self._minthroughput = UAV_MIN_DOWNLINK_RATE      # R_min^u (Eq. 18)
+        self._minthroughput = float(minthroughput) if minthroughput is not None else UAV_MIN_DOWNLINK_RATE
 
     @property
     def height(self) -> float:

@@ -131,11 +131,12 @@ class Model:
         """n_a^min, Eq. (27): PRBs to meet R_min^u at SINR gamma_a."""
         if user.usertype == "GroundUser":
             return 0
+        r_min = getattr(getattr(user, "corridor", None), "minimumdownlinkthroughput", self.minimum_downlink_throughput)
         gamma_lin = self._sinr_linear(user)
         eta = np.log2(1.0 + gamma_lin)
         if eta <= 0:
-            return int(np.ceil(self.minimum_downlink_throughput / PRB_BANDWIDTH))
-        return int(np.ceil(self.minimum_downlink_throughput
+            return int(np.ceil(r_min / PRB_BANDWIDTH))
+        return int(np.ceil(r_min
                            / (PRB_BANDWIDTH * eta)))
 
     def minimumspectralcorridor(self, basestation: "BaseStation",

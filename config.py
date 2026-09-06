@@ -157,8 +157,9 @@ GUE_MEAN_PACKET_BITS = 0.1 * 1024 * 1024 * 8    # 0.1 MiB mean packet size
 D_CELL = 0.05                    # 50 ms
 
 # UAV corridor minimum downlink rate (Eq. 18) and max PRBs per UAV (Eq. 22)
-UAV_MIN_DOWNLINK_RATE = 25e6     # 25 Mbps (increased claims)
-UAV_MAX_PRBS = 25                # n_a^max
+UAV_CORRIDOR_MIN_RATES = [20e6, 35e6]     # Differentiated claims: C1=20 Mbps, C2=35 Mbps
+UAV_MIN_DOWNLINK_RATE = 20e6              # Reference min rate
+UAV_MAX_PRBS = 25                         # n_a^max
 
 # ----------------------------------------------------------------------
 # Optimization (Algorithms 1-3)

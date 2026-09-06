@@ -6,9 +6,10 @@ alternating optimization (Algorithm 3), and produces the result figures:
   1. Network deployment (19 sites x 3 sectors = 57 BSs + 2 corridors)
   2. Convergence of Algorithm 3 (tilt change / association / PRB change)
   3. Optimized vertical tilts per site
-  4. Multi-BS pooled throughput CDF for all 3 scenarios across both corridors
-     - fig4_water_filling_cdf.png (Water-filling only)
-     - fig4_scarcity_relative_abundance_cdf.png (Scarcity & Relative abundance)
+  4. Multi-BS pooled throughput CDF for all 3 scenarios across both corridors:
+     - fig4_throughput_cdf.png (Combined 3 scenarios, x-axis <= 50 Mbps)
+     - fig4_water_filling_cdf.png (Water-filling only, x-axis <= 50 Mbps)
+     - fig4_scarcity_relative_abundance_cdf.png (Scarcity & Relative abundance, x-axis <= 50 Mbps)
   5. Multi-BS Serving Corridor PRB allocation (Corridor 1 serving BSs, random GUEs + all UAVs)
   6. Baseline (theta=0) vs optimized performance
   7. 3D Bar plot of % unsatisfied UAVs vs delay deadlines vs serving BSs
@@ -28,7 +29,7 @@ from config import (
     rng, SITES, bs_location, UAV_corridors, UAV_corridor_heights, uav_counts, uav_count, gue_count,
     GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
     uav_pool_indices,
-    UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_MIN_DOWNLINK_RATE, D_CELL,
+    UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES, UAV_MIN_DOWNLINK_RATE, D_CELL,
     MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
@@ -73,14 +74,16 @@ def perf_metrics(umac, model):
 
 
 def build_network(gue_coords=None, uav_coords=None):
-    """Build a deployment with 57 BSs, 2 corridors (C1: 5 UAVs @ 150m, C2: 10 UAVs @ 120m)."""
+    """Build a deployment with 57 BSs, 2 corridors with differentiated claims."""
     u = UMacro()
     m = Model(model=u)
     for i, loc in enumerate(bs_location):
         u.addstation(BaseStation(location=loc[:2], id=i, phi=loc[2]))
         
-    c1 = UAVcorridor(height=150.0, coord=[-320, -280, -400, 400], corridorID=0)
-    c2 = UAVcorridor(height=120.0, coord=[-320, 530, 500, 540], corridorID=1)
+    c1 = UAVcorridor(height=150.0, coord=[-320, -280, -400, 400], corridorID=0,
+                     minthroughput=UAV_CORRIDOR_MIN_RATES[0])
+    c2 = UAVcorridor(height=120.0, coord=[-320, 530, 500, 540], corridorID=1,
+                     minthroughput=UAV_CORRIDOR_MIN_RATES[1])
     u.addcorridor(c1)
     u.addcorridor(c2)
     
@@ -143,20 +146,23 @@ print(f"Corridor 1 serving BSs: {serving_c1}")
 print(f"Corridor 2 serving BSs: {serving_c2}")
 print(f"All serving BSs: {all_serving_bs}")
 
-# GUE adjustment: 50 GUEs for C1 serving BSs, 25 for C2 serving BSs, 50 for others
+# GUE adjustment: 50 GUEs for C1 serving BSs (arrival 4.0), 25 for C2 serving BSs (arrival 8.0), 50 for others
 adjusted_gues = []
 gid = 1
 for bs in umac.basestations:
     if bs.ID in serving_c2 and bs.ID not in serving_c1:
         n_gue = 25
+        arr_rate = 8.0
     elif bs.ID in serving_c1:
         n_gue = 50
+        arr_rate = 4.0
     else:
         n_gue = 50
+        arr_rate = 6.0
     for _ in range(n_gue):
         r = GUE_CLUSTER_RADIUS * math.sqrt(rng.uniform())
         a = bs.phi + rng.uniform(-np.deg2rad(25.0), np.deg2rad(25.0))
-        g = GroundUser(id=gid, coord=[bs.location[0] + r * math.cos(a), bs.location[1] + r * math.sin(a)])
+        g = GroundUser(id=gid, coord=[bs.location[0] + r * math.cos(a), bs.location[1] + r * math.sin(a)], arrivalrate=arr_rate)
         g.associated_with = bs
         adjusted_gues.append(g)
         gid += 1
@@ -258,7 +264,7 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 4: Multi-BS Pooled Monte Carlo Throughput CDF (3 scenarios x 2 user types x 2 corridors) ----
+# ---- Fig 4: Multi-BS Pooled Monte Carlo Throughput CDF (Differentiated Claims, x <= 50 Mbps) ----
 print(f"\nMonte-Carlo CDF across 3 scenarios for both corridors ({MONTE_CARLO_REALIZATIONS} realizations) ...")
 def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
     pooled_uavs = [usr for usr in uavs if usr.corridor.corridorID == corridor_id and usr.associated_with and usr.associated_with.ID in serving_bs_ids]
@@ -303,7 +309,8 @@ def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
                 c = (usr.arrivalrate * usr.packetsize) / load_b * n_gue_min if load_b > 0 else 0.0
                 claims[i] = max(c, 0.0)
             else:
-                c = float(model.minimumprbnongue(usr))
+                r_min = usr.corridor.minimumdownlinkthroughput
+                c = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 1e-3))))
                 claims[i] = max(c, 0.0)
                 
         F_b = claims.sum()
@@ -366,25 +373,25 @@ def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
 rates_c1 = simulate_all_regimes(serving_c1, 0, MONTE_CARLO_REALIZATIONS)
 rates_c2 = simulate_all_regimes(serving_c2, 1, MONTE_CARLO_REALIZATIONS)
 
-# 4. Combined Figure (All 3 scenarios)
+# 4. Combined Figure (All 3 scenarios, x-axis <= 50 Mbps)
 fig, ax = plt.subplots(figsize=(11, 7))
 
 c1_styles = {
-    ("GroundUser", "water_filling"): dict(color="navy", linestyle=":", linewidth=2, label="C1 GUE - Water-filling ($F_b \\leq N_b$)"),
-    ("GroundUser", "relative_abundance"): dict(color="royalblue", linestyle="--", linewidth=2, label="C1 GUE - Relative Abundance"),
-    ("GroundUser", "scarcity"): dict(color="deepskyblue", linestyle="-", linewidth=2, label="C1 GUE - Scarcity ($N_b \\leq F_b/2$)"),
-    ("UAV", "water_filling"): dict(color="darkorchid", linestyle=":", linewidth=2, label="C1 UAV - Water-filling ($F_b \\leq N_b$)"),
-    ("UAV", "relative_abundance"): dict(color="mediumpurple", linestyle="--", linewidth=2, label="C1 UAV - Relative Abundance"),
-    ("UAV", "scarcity"): dict(color="plum", linestyle="-", linewidth=2, label="C1 UAV - Scarcity ($N_b \\leq F_b/2$)"),
+    ("GroundUser", "water_filling"): dict(color="navy", linestyle=":", linewidth=2.2, label="C1 GUE - Water-filling ($F_b \\leq N_b$)"),
+    ("GroundUser", "relative_abundance"): dict(color="royalblue", linestyle="--", linewidth=2.2, label="C1 GUE - Relative Abundance"),
+    ("GroundUser", "scarcity"): dict(color="deepskyblue", linestyle="-", linewidth=2.2, label="C1 GUE - Scarcity ($N_b \\leq F_b/2$)"),
+    ("UAV", "water_filling"): dict(color="darkorchid", linestyle=":", linewidth=2.2, label=f"C1 UAV - Water-filling ($R_{{min}}^{{u,1}}={UAV_CORRIDOR_MIN_RATES[0]/1e6:.0f}$ Mbps)"),
+    ("UAV", "relative_abundance"): dict(color="mediumpurple", linestyle="--", linewidth=2.2, label=f"C1 UAV - Relative Abundance ($\\approx {UAV_CORRIDOR_MIN_RATES[0]/2e6:.0f}$ Mbps)"),
+    ("UAV", "scarcity"): dict(color="plum", linestyle="-", linewidth=2.2, label="C1 UAV - Scarcity ($N_b \\leq F_b/2$)"),
 }
 
 c2_styles = {
-    ("GroundUser", "water_filling"): dict(color="darkgreen", linestyle=":", linewidth=2, label="C2 GUE - Water-filling ($F_b \\leq N_b$)"),
-    ("GroundUser", "relative_abundance"): dict(color="forestgreen", linestyle="--", linewidth=2, label="C2 GUE - Relative Abundance"),
-    ("GroundUser", "scarcity"): dict(color="limegreen", linestyle="-", linewidth=2, label="C2 GUE - Scarcity ($N_b \\leq F_b/2$)"),
-    ("UAV", "water_filling"): dict(color="darkorange", linestyle=":", linewidth=2, label="C2 UAV - Water-filling ($F_b \\leq N_b$)"),
-    ("UAV", "relative_abundance"): dict(color="orange", linestyle="--", linewidth=2, label="C2 UAV - Relative Abundance"),
-    ("UAV", "scarcity"): dict(color="gold", linestyle="-", linewidth=2, label="C2 UAV - Scarcity ($N_b \\leq F_b/2$)"),
+    ("GroundUser", "water_filling"): dict(color="darkgreen", linestyle=":", linewidth=2.2, label="C2 GUE - Water-filling ($F_b \\leq N_b$)"),
+    ("GroundUser", "relative_abundance"): dict(color="forestgreen", linestyle="--", linewidth=2.2, label="C2 GUE - Relative Abundance"),
+    ("GroundUser", "scarcity"): dict(color="limegreen", linestyle="-", linewidth=2.2, label="C2 GUE - Scarcity ($N_b \\leq F_b/2$)"),
+    ("UAV", "water_filling"): dict(color="darkorange", linestyle=":", linewidth=2.2, label=f"C2 UAV - Water-filling ($R_{{min}}^{{u,2}}={UAV_CORRIDOR_MIN_RATES[1]/1e6:.0f}$ Mbps)"),
+    ("UAV", "relative_abundance"): dict(color="orange", linestyle="--", linewidth=2.2, label=f"C2 UAV - Relative Abundance ($\\approx {UAV_CORRIDOR_MIN_RATES[1]/2e6:.1f}$ Mbps)"),
+    ("UAV", "scarcity"): dict(color="gold", linestyle="-", linewidth=2.2, label="C2 UAV - Scarcity ($N_b \\leq F_b/2$)"),
 }
 
 for (utype, reg), st in c1_styles.items():
@@ -399,30 +406,30 @@ for (utype, reg), st in c2_styles.items():
         x, y = empirical_cdf(data)
         ax.plot(np.asarray(x), y, **st)
 
-ax.set_xlim(0, 100)
+ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.set_xlabel("Throughput (Mbps)", fontsize=11)
 ax.set_ylabel("CDF", fontsize=11)
-ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Monte-Carlo, 1000 Realizations)", fontsize=11)
+ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Differentiated Claims, Max 50 Mbps)", fontsize=11)
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=8, loc="lower right", ncol=2)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
 
-# 4a. Water-filling Scenario Figure Only
+# 4a. Water-filling Scenario Figure Only (x-axis <= 50 Mbps)
 fig, ax = plt.subplots(figsize=(9, 6))
 wf_items = [
     ("Corridor 1 GUEs (Water-filling)", rates_c1["water_filling"]["GroundUser"], dict(color="navy", linestyle="-", linewidth=2.2)),
-    ("Corridor 1 UAVs (Water-filling)", rates_c1["water_filling"]["UAV"], dict(color="darkorchid", linestyle="--", linewidth=2.2)),
+    (f"Corridor 1 UAVs ($R_{{min}}^{{u,1}}={UAV_CORRIDOR_MIN_RATES[0]/1e6:.0f}$ Mbps)", rates_c1["water_filling"]["UAV"], dict(color="darkorchid", linestyle="--", linewidth=2.2)),
     ("Corridor 2 GUEs (Water-filling)", rates_c2["water_filling"]["GroundUser"], dict(color="forestgreen", linestyle="-", linewidth=2.2)),
-    ("Corridor 2 UAVs (Water-filling)", rates_c2["water_filling"]["UAV"], dict(color="darkorange", linestyle="--", linewidth=2.2)),
+    (f"Corridor 2 UAVs ($R_{{min}}^{{u,2}}={UAV_CORRIDOR_MIN_RATES[1]/1e6:.0f}$ Mbps)", rates_c2["water_filling"]["UAV"], dict(color="darkorange", linestyle="--", linewidth=2.2)),
 ]
 for label, data, st in wf_items:
     if data:
         x, y = empirical_cdf(data)
         ax.plot(np.asarray(x), y, label=label, **st)
-ax.set_xlim(0, 100)
+ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.set_xlabel("Throughput (Mbps)", fontsize=11)
 ax.set_ylabel("CDF", fontsize=11)
@@ -434,23 +441,23 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
 plt.close(fig)
 
-# 4b. Scarcity and Relative Abundance Scenarios Together
+# 4b. Scarcity and Relative Abundance Scenarios Together (x-axis <= 50 Mbps)
 fig, ax = plt.subplots(figsize=(10.5, 6.5))
 sr_items = [
     ("C1 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["GroundUser"], dict(color="deepskyblue", linestyle="-", linewidth=2)),
     ("C1 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c1["relative_abundance"]["GroundUser"], dict(color="royalblue", linestyle="--", linewidth=2)),
     ("C1 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["UAV"], dict(color="plum", linestyle="-", linewidth=2)),
-    ("C1 UAV - Relative Abundance ($N_b > F_b/2$)", rates_c1["relative_abundance"]["UAV"], dict(color="mediumpurple", linestyle="--", linewidth=2)),
+    (f"C1 UAV - Relative Abundance (50% claim $\\approx {UAV_CORRIDOR_MIN_RATES[0]/2e6:.0f}$ Mbps)", rates_c1["relative_abundance"]["UAV"], dict(color="mediumpurple", linestyle="--", linewidth=2)),
     ("C2 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["GroundUser"], dict(color="limegreen", linestyle="-", linewidth=2)),
     ("C2 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c2["relative_abundance"]["GroundUser"], dict(color="forestgreen", linestyle="--", linewidth=2)),
     ("C2 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["UAV"], dict(color="gold", linestyle="-", linewidth=2)),
-    ("C2 UAV - Relative Abundance ($N_b > F_b/2$)", rates_c2["relative_abundance"]["UAV"], dict(color="orange", linestyle="--", linewidth=2)),
+    (f"C2 UAV - Relative Abundance (50% claim $\\approx {UAV_CORRIDOR_MIN_RATES[1]/2e6:.1f}$ Mbps)", rates_c2["relative_abundance"]["UAV"], dict(color="orange", linestyle="--", linewidth=2)),
 ]
 for label, data, st in sr_items:
     if data:
         x, y = empirical_cdf(data)
         ax.plot(np.asarray(x), y, label=label, **st)
-ax.set_xlim(0, 100)
+ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.set_xlabel("Throughput (Mbps)", fontsize=11)
 ax.set_ylabel("CDF", fontsize=11)
@@ -622,7 +629,8 @@ for d_idx, d_ms in enumerate(DELAY_SWEEP_MS):
                 if usr.usertype != "GroundUser":
                     bs_totals[bs_id] += 1
                     rate = usr.prb * PRB_BANDWIDTH * model.spectralefficiency(bs, usr)
-                    if rate < UAV_MIN_DOWNLINK_RATE:
+                    r_req = getattr(getattr(usr, "corridor", None), "minimumdownlinkthroughput", UAV_MIN_DOWNLINK_RATE)
+                    if rate < r_req:
                         bs_fails[bs_id] += 1
                         
     for b_idx, b_id in enumerate(all_serving_bs):
@@ -844,7 +852,7 @@ for r in scen_order:
     ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\nCDF of downlink throughput ({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8)
-    ax.set_xlim(0, 100)
+    ax.set_xlim(0, 50)
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
     plt.close(fig)
@@ -883,7 +891,8 @@ summary = {
     "n_uav": len(uavs),
     "serving_bs_corridor_1": serving_c1,
     "serving_bs_corridor_2": serving_c2,
-    "uav_min_rate_mbps": UAV_MIN_DOWNLINK_RATE / 1e6,
+    "uav_min_rate_corridor_1_mbps": UAV_CORRIDOR_MIN_RATES[0] / 1e6,
+    "uav_min_rate_corridor_2_mbps": UAV_CORRIDOR_MIN_RATES[1] / 1e6,
     "opt_outer_iterations": len(history["delta_theta"]),
     "baseline": baseline,
     "optimized": optimized,
