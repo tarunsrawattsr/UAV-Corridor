@@ -36,10 +36,12 @@
       38
     ],
     "n_b_total": 825,
-    "n_gues": 151,
-    "n_uavs": 5,
-    "mean_gue_rate_mbps": 0.18703530540064697,
-    "mean_uav_rate_mbps": 1.6380595356456678
+    "mean_gue_scarcity_mbps": 0.18703530540102997,
+    "mean_uav_scarcity_mbps": 1.6380595356501344,
+    "mean_gue_relative_mbps": 3.2391502649285977,
+    "mean_uav_relative_mbps": 13.075560663789997,
+    "mean_gue_wf_mbps": 7.837574820497983,
+    "mean_uav_wf_mbps": 25.134100172638217
   },
   "corridor_2_stats": {
     "serving_bs": [
@@ -47,10 +49,12 @@
       47
     ],
     "n_b_total": 550,
-    "n_gues": 75,
-    "n_uavs": 10,
-    "mean_gue_rate_mbps": 0.24583999775177023,
-    "mean_uav_rate_mbps": 3.7266473868966647
+    "mean_gue_scarcity_mbps": 0.24583999775177032,
+    "mean_uav_scarcity_mbps": 3.7266473868965644,
+    "mean_gue_relative_mbps": 3.9729534506615547,
+    "mean_uav_relative_mbps": 13.43422342830464,
+    "mean_gue_wf_mbps": 9.283178634341077,
+    "mean_uav_wf_mbps": 25.265995649515208
   },
   "tilt_deg_min": -16.0,
   "tilt_deg_max": 12.0,

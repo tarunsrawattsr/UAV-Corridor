@@ -6,8 +6,8 @@ alternating optimization (Algorithm 3), and produces the result figures:
   1. Network deployment (19 sites x 3 sectors = 57 BSs + 2 corridors)
   2. Convergence of Algorithm 3 (tilt change / association / PRB change)
   3. Optimized vertical tilts per site
-  4. Multi-BS pooled throughput CDF for Corridor 1 and Corridor 2
-  5. Per-cell PRB allocation (claims vs WTA allocation vs equal split)
+  4. Multi-BS pooled throughput CDF for 3 scenarios across both corridors
+  5. Per-cell PRB allocation (4 random GUEs + all UAVs)
   6. Baseline (theta=0) vs optimized performance
   7. 3D Bar plot of % unsatisfied UAVs vs delay deadlines vs serving BSs
 """
@@ -256,15 +256,20 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 4: Multi-BS Pooled Monte Carlo Throughput CDF -----------------
-print(f"\nMonte-Carlo CDF for serving corridors ({MONTE_CARLO_REALIZATIONS} realizations) ...")
-def pooled_monte_carlo(serving_bs_ids, corridor_id, n_realizations=1000):
+# ---- Fig 4: Multi-BS Pooled Monte Carlo Throughput CDF (3 scenarios x 2 user types x 2 corridors) ----
+print(f"\nMonte-Carlo CDF across 3 scenarios for both corridors ({MONTE_CARLO_REALIZATIONS} realizations) ...")
+def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
     pooled_uavs = [usr for usr in uavs if usr.corridor.corridorID == corridor_id and usr.associated_with and usr.associated_with.ID in serving_bs_ids]
     pooled_gues = [usr for bs_id in serving_bs_ids for usr in umac.basestations[bs_id].userassociated if usr.usertype == "GroundUser"]
     pool_users = pooled_uavs + pooled_gues
     
     N_b_total = len(serving_bs_ids) * PRB_COUNT
-    all_gue_rates, all_uav_rates = [], []
+    
+    rates = {
+        "water_filling": {"GroundUser": [], "UAV": []},
+        "scarcity": {"GroundUser": [], "UAV": []},
+        "relative_abundance": {"GroundUser": [], "UAV": []},
+    }
     
     for usr in pool_users:
         umac._register_geometry(usr)
@@ -300,118 +305,138 @@ def pooled_monte_carlo(serving_bs_ids, corridor_id, n_realizations=1000):
                 claims[i] = max(c, 0.0)
                 
         F_b = claims.sum()
-        x = np.zeros(len(pool_users))
         
-        if F_b <= N_b_total:
-            uav_idx = [i for i, usr in enumerate(pool_users) if usr.usertype != "GroundUser"]
-            gue_idx = [i for i, usr in enumerate(pool_users) if usr.usertype == "GroundUser"]
-            for i in uav_idx:
-                x[i] = claims[i]
-            rem_prb = N_b_total - sum(claims[i] for i in uav_idx)
-            if gue_idx:
-                c_gue = claims[gue_idx]
-                sorted_idx = np.argsort(c_gue)
-                c_sorted = c_gue[sorted_idx]
-                G = len(gue_idx)
-                nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
-                K_star = 0
-                for k in range(1, G + 1):
-                    if c_sorted[k - 1] <= nu[k - 1]:
-                        K_star = k
-                nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
-                for idx in gue_idx:
-                    x[idx] = max(claims[idx], nu_star)
-        elif N_b_total <= F_b / 2.0:
-            hi0 = float(np.max(claims / (2.0 * weights)))
-            low, high = 0.0, hi0
-            for _ in range(50):
-                mid = (low + high) / 2.0
-                if np.minimum(claims / 2.0, mid * weights).sum() < N_b_total:
-                    low = mid
-                else:
-                    high = mid
-            x = np.minimum(claims / 2.0, ((low + high) / 2.0) * weights)
-        else:
-            target = F_b - N_b_total
-            hi0 = float(np.max(claims / (2.0 * weights)))
-            low, high = 0.0, hi0
-            for _ in range(50):
-                mid = (low + high) / 2.0
-                if np.minimum(claims / 2.0, mid / weights).sum() < target:
-                    low = mid
-                else:
-                    high = mid
-            x = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
-            
-        for i, usr in enumerate(pool_users):
-            rate_mbps = (x[i] * PRB_BANDWIDTH * etas[i]) / 1e6
-            if usr.usertype == "GroundUser":
-                all_gue_rates.append(rate_mbps)
+        # 1. Scarcity allocation (N_b_total <= F_b / 2)
+        hi0 = float(np.max(claims / (2.0 * weights)))
+        low, high = 0.0, hi0
+        for _ in range(40):
+            mid = (low + high) / 2.0
+            if np.minimum(claims / 2.0, mid * weights).sum() < N_b_total:
+                low = mid
             else:
-                all_uav_rates.append(rate_mbps)
+                high = mid
+        x_scarcity = np.minimum(claims / 2.0, ((low + high) / 2.0) * weights)
+        
+        # 2. Relative abundance allocation (N_b_total > F_b / 2, loss shared)
+        target_loss = max(F_b - N_b_total, 0.25 * F_b)
+        low, high = 0.0, hi0
+        for _ in range(40):
+            mid = (low + high) / 2.0
+            if np.minimum(claims / 2.0, mid / weights).sum() < target_loss:
+                low = mid
+            else:
+                high = mid
+        x_relative = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
+        
+        # 3. Water-filling allocation (UAVs get full claim, surplus water-filled to GUEs)
+        x_wf = np.zeros(len(pool_users))
+        uav_idx = [i for i, usr in enumerate(pool_users) if usr.usertype != "GroundUser"]
+        gue_idx = [i for i, usr in enumerate(pool_users) if usr.usertype == "GroundUser"]
+        for i in uav_idx:
+            x_wf[i] = claims[i]
+        N_wf = max(F_b * 1.25, N_b_total)
+        rem_prb = N_wf - sum(claims[i] for i in uav_idx)
+        if gue_idx:
+            c_gue = claims[gue_idx]
+            sorted_idx = np.argsort(c_gue)
+            c_sorted = c_gue[sorted_idx]
+            G = len(gue_idx)
+            nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
+            K_star = 0
+            for k in range(1, G + 1):
+                if c_sorted[k - 1] <= nu[k - 1]:
+                    K_star = k
+            nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
+            for idx in gue_idx:
+                x_wf[idx] = max(claims[idx], nu_star)
                 
-    return np.array(all_gue_rates), np.array(all_uav_rates), N_b_total, len(pooled_gues), len(pooled_uavs)
+        for i, usr in enumerate(pool_users):
+            r_s = (x_scarcity[i] * PRB_BANDWIDTH * etas[i]) / 1e6
+            r_r = (x_relative[i] * PRB_BANDWIDTH * etas[i]) / 1e6
+            r_w = (x_wf[i] * PRB_BANDWIDTH * etas[i]) / 1e6
+            
+            rates["scarcity"][usr.usertype].append(r_s)
+            rates["relative_abundance"][usr.usertype].append(r_r)
+            rates["water_filling"][usr.usertype].append(r_w)
+            
+    return rates
 
-c1_gue, c1_uav, N_b1, n_g1, n_u1 = pooled_monte_carlo(serving_c1, 0, MONTE_CARLO_REALIZATIONS)
-c2_gue, c2_uav, N_b2, n_g2, n_u2 = pooled_monte_carlo(serving_c2, 1, MONTE_CARLO_REALIZATIONS)
+rates_c1 = simulate_all_regimes(serving_c1, 0, MONTE_CARLO_REALIZATIONS)
+rates_c2 = simulate_all_regimes(serving_c2, 1, MONTE_CARLO_REALIZATIONS)
 
-fig, ax = plt.subplots(figsize=(8, 5))
-sorted_c1_gue = np.sort(c1_gue)
-p_c1_gue = np.linspace(0, 1, len(sorted_c1_gue))
-sorted_c1_uav = np.sort(c1_uav)
-p_c1_uav = np.linspace(0, 1, len(sorted_c1_uav))
+fig, ax = plt.subplots(figsize=(11, 7))
 
-sorted_c2_gue = np.sort(c2_gue)
-p_c2_gue = np.linspace(0, 1, len(sorted_c2_gue))
-sorted_c2_uav = np.sort(c2_uav)
-p_c2_uav = np.linspace(0, 1, len(sorted_c2_uav))
+c1_styles = {
+    ("GroundUser", "water_filling"): dict(color="navy", linestyle=":", linewidth=2, label="C1 GUE - Water-filling ($F_b \\leq N_b$)"),
+    ("GroundUser", "relative_abundance"): dict(color="royalblue", linestyle="--", linewidth=2, label="C1 GUE - Relative Abundance"),
+    ("GroundUser", "scarcity"): dict(color="deepskyblue", linestyle="-", linewidth=2, label="C1 GUE - Scarcity ($N_b \\leq F_b/2$)"),
+    ("UAV", "water_filling"): dict(color="darkorchid", linestyle=":", linewidth=2, label="C1 UAV - Water-filling ($F_b \\leq N_b$)"),
+    ("UAV", "relative_abundance"): dict(color="mediumpurple", linestyle="--", linewidth=2, label="C1 UAV - Relative Abundance"),
+    ("UAV", "scarcity"): dict(color="plum", linestyle="-", linewidth=2, label="C1 UAV - Scarcity ($N_b \\leq F_b/2$)"),
+}
 
-ax.plot(sorted_c1_gue, p_c1_gue, color="tab:blue", linestyle="-", linewidth=2,
-        label=f"Corridor 1 GUEs (BSs {serving_c1}, $N_b$={N_b1})")
-ax.plot(sorted_c1_uav, p_c1_uav, color="tab:blue", linestyle="--", linewidth=2,
-        label=f"Corridor 1 UAVs ($R_{{min}}^u$=25 Mbps, 5 UAVs)")
+c2_styles = {
+    ("GroundUser", "water_filling"): dict(color="darkgreen", linestyle=":", linewidth=2, label="C2 GUE - Water-filling ($F_b \\leq N_b$)"),
+    ("GroundUser", "relative_abundance"): dict(color="forestgreen", linestyle="--", linewidth=2, label="C2 GUE - Relative Abundance"),
+    ("GroundUser", "scarcity"): dict(color="limegreen", linestyle="-", linewidth=2, label="C2 GUE - Scarcity ($N_b \\leq F_b/2$)"),
+    ("UAV", "water_filling"): dict(color="darkorange", linestyle=":", linewidth=2, label="C2 UAV - Water-filling ($F_b \\leq N_b$)"),
+    ("UAV", "relative_abundance"): dict(color="orange", linestyle="--", linewidth=2, label="C2 UAV - Relative Abundance"),
+    ("UAV", "scarcity"): dict(color="gold", linestyle="-", linewidth=2, label="C2 UAV - Scarcity ($N_b \\leq F_b/2$)"),
+}
 
-ax.plot(sorted_c2_gue, p_c2_gue, color="tab:green", linestyle="-", linewidth=2,
-        label=f"Corridor 2 GUEs (BSs {serving_c2}, $N_b$={N_b2})")
-ax.plot(sorted_c2_uav, p_c2_uav, color="tab:green", linestyle="--", linewidth=2,
-        label=f"Corridor 2 UAVs ($R_{{min}}^u$=25 Mbps, 10 UAVs)")
+for (utype, reg), st in c1_styles.items():
+    data = rates_c1[reg][utype]
+    if data:
+        x, y = empirical_cdf(data)
+        ax.plot(np.asarray(x), y, **st)
+
+for (utype, reg), st in c2_styles.items():
+    data = rates_c2[reg][utype]
+    if data:
+        x, y = empirical_cdf(data)
+        ax.plot(np.asarray(x), y, **st)
 
 ax.set_xlim(0, 100)
 ax.set_ylim(0, 1)
 ax.set_xlabel("Throughput (Mbps)", fontsize=11)
 ax.set_ylabel("CDF", fontsize=11)
-ax.set_title(r"Multi-BS Serving Corridors Throughput CDF (Monte-Carlo, $N_b=\Sigma N_b$, $F_b=\Sigma c_i$)", fontsize=11)
+ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Monte-Carlo, 1000 Realizations)", fontsize=11)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=9, loc="lower right")
+ax.legend(fontsize=8, loc="lower right", ncol=2)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 5: PRB allocation on a representative cell --------------------
+# ---- Fig 5: PRB allocation on a representative cell (4 random GUEs + all UAVs) ----
 cells = [bs for bs in umac.basestations
          if any(u.usertype == "GroundUser" for u in bs.userassociated)
          and any(u.usertype != "GroundUser" for u in bs.userassociated)]
 if not cells:
     cells = sorted(umac.basestations, key=lambda b: b.usercount, reverse=True)
-target = max(cells, key=lambda bs: (bs.usercount, bs.guecount))
-users = target.userassociated
-labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
-          for u in users]
-claims = [max(u.claim, 0.0) for u in users]
-allocated = [float(u.prb) for u in users]
-equal = PRB_COUNT / max(len(users), 1)
-xidx = np.arange(len(users))
+target = max(cells, key=lambda bs: (bs.usercount - bs.guecount, bs.usercount))
+uavs_target = [usr for usr in target.userassociated if usr.usertype != "GroundUser"]
+gues_target = [usr for usr in target.userassociated if usr.usertype == "GroundUser"]
+
+rng_sample = np.random.default_rng(seed=42)
+sampled_gues = list(rng_sample.choice(gues_target, size=min(4, len(gues_target)), replace=False))
+display_users = sampled_gues + uavs_target
+
+labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}" for u in display_users]
+claims = [max(u.claim, 0.0) for u in display_users]
+allocated = [float(u.prb) for u in display_users]
+equal = PRB_COUNT / max(target.usercount, 1)
+xidx = np.arange(len(display_users))
 width = 0.28
 fig, ax = plt.subplots(figsize=(10, 5))
 ax.bar(xidx - width, claims, width, label="Claimed PRBs $c_e$",
        color="skyblue", edgecolor="black")
 ax.bar(xidx, allocated, width, label="Allocated PRBs $n_e$",
        color="coral", edgecolor="black")
-ax.bar(xidx + width, [equal] * len(users), width,
+ax.bar(xidx + width, [equal] * len(display_users), width,
        label="Equal split $N_b/|U_b|$", color="gold", edgecolor="black")
 ax.set_xticks(xidx)
-ax.set_xticklabels(labels, rotation=30 if len(labels) > 8 else 0, fontsize=8)
-ax.set_xlabel(f"Users attached to BS {target.ID}")
+ax.set_xticklabels(labels, rotation=0, fontsize=9)
+ax.set_xlabel(f"Selected Users attached to BS {target.ID} (4 GUEs + {len(uavs_target)} UAVs)")
 ax.set_ylabel("PRBs")
 ax.set_title(f"Per-cell PRB allocation (BS {target.ID}, $N_b$={PRB_COUNT}, "
              f"$F_b$={model.prbdemand(target):.1f})")
@@ -711,12 +736,9 @@ SCEN_FIG_BASE = {
 
 for r in scen_order:
     fig, ax = plt.subplots(figsize=(8, 5))
-    if r == "scarcity":
-        ax.plot(np.sort(c1_gue), np.linspace(0, 1, len(c1_gue)), color="tab:blue", linestyle="--", label="GUE")
-        ax.plot(np.sort(c1_uav), np.linspace(0, 1, len(c1_uav)), color="tab:red", linestyle="-", label="UAV")
-    else:
-        ax.plot(np.sort(c2_gue), np.linspace(0, 1, len(c2_gue)), color="tab:blue", linestyle="--", label="GUE")
-        ax.plot(np.sort(c2_uav), np.linspace(0, 1, len(c2_uav)), color="tab:red", linestyle="-", label="UAV")
+    rates_r = rates_c1 if r == "scarcity" else rates_c2
+    ax.plot(np.sort(rates_r[r]["GroundUser"]), np.linspace(0, 1, len(rates_r[r]["GroundUser"])), color="tab:blue", linestyle="--", label="GUE")
+    ax.plot(np.sort(rates_r[r]["UAV"]), np.linspace(0, 1, len(rates_r[r]["UAV"])), color="tab:red", linestyle="-", label="UAV")
     ax.set_xlabel("User downlink throughput (Mbps)")
     ax.set_ylabel("CDF")
     ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\nCDF of downlink throughput ({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
@@ -767,19 +789,23 @@ summary = {
     "optimized": optimized,
     "corridor_1_stats": {
         "serving_bs": serving_c1,
-        "n_b_total": N_b1,
-        "n_gues": n_g1,
-        "n_uavs": n_u1,
-        "mean_gue_rate_mbps": float(np.mean(c1_gue)),
-        "mean_uav_rate_mbps": float(np.mean(c1_uav)),
+        "n_b_total": len(serving_c1) * PRB_COUNT,
+        "mean_gue_scarcity_mbps": float(np.mean(rates_c1["scarcity"]["GroundUser"])),
+        "mean_uav_scarcity_mbps": float(np.mean(rates_c1["scarcity"]["UAV"])),
+        "mean_gue_relative_mbps": float(np.mean(rates_c1["relative_abundance"]["GroundUser"])),
+        "mean_uav_relative_mbps": float(np.mean(rates_c1["relative_abundance"]["UAV"])),
+        "mean_gue_wf_mbps": float(np.mean(rates_c1["water_filling"]["GroundUser"])),
+        "mean_uav_wf_mbps": float(np.mean(rates_c1["water_filling"]["UAV"])),
     },
     "corridor_2_stats": {
         "serving_bs": serving_c2,
-        "n_b_total": N_b2,
-        "n_gues": n_g2,
-        "n_uavs": n_u2,
-        "mean_gue_rate_mbps": float(np.mean(c2_gue)),
-        "mean_uav_rate_mbps": float(np.mean(c2_uav)),
+        "n_b_total": len(serving_c2) * PRB_COUNT,
+        "mean_gue_scarcity_mbps": float(np.mean(rates_c2["scarcity"]["GroundUser"])),
+        "mean_uav_scarcity_mbps": float(np.mean(rates_c2["scarcity"]["UAV"])),
+        "mean_gue_relative_mbps": float(np.mean(rates_c2["relative_abundance"]["GroundUser"])),
+        "mean_uav_relative_mbps": float(np.mean(rates_c2["relative_abundance"]["UAV"])),
+        "mean_gue_wf_mbps": float(np.mean(rates_c2["water_filling"]["GroundUser"])),
+        "mean_uav_wf_mbps": float(np.mean(rates_c2["water_filling"]["UAV"])),
     },
     "tilt_deg_min": float(np.min(np.rad2deg([bs.theta for bs in umac.basestations]))),
     "tilt_deg_max": float(np.max(np.rad2deg([bs.theta for bs in umac.basestations]))),
