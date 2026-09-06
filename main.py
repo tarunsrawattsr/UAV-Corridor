@@ -30,7 +30,7 @@ from config import (
     GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
     uav_pool_indices,
     UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES, UAV_MIN_DOWNLINK_RATE, D_CELL,
-    MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD,
+    MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD, GUE_MEAN_PACKET_BITS,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
 from classes.bs import BaseStation
@@ -146,19 +146,13 @@ print(f"Corridor 1 serving BSs: {serving_c1}")
 print(f"Corridor 2 serving BSs: {serving_c2}")
 print(f"All serving BSs: {all_serving_bs}")
 
-# GUE adjustment: 50 GUEs for C1 serving BSs (arrival 4.0), 25 for C2 serving BSs (arrival 8.0), 50 for others
+# GUE adjustment: active delay-sensitive GUE traffic per serving cell (2.0 Mbps cell traffic load)
 adjusted_gues = []
 gid = 1
 for bs in umac.basestations:
-    if bs.ID in serving_c2 and bs.ID not in serving_c1:
-        n_gue = 25
-        arr_rate = 8.0
-    elif bs.ID in serving_c1:
-        n_gue = 50
-        arr_rate = 4.0
-    else:
-        n_gue = 50
-        arr_rate = 6.0
+    n_gue = 25 if (bs.ID in serving_c2 and bs.ID not in serving_c1) else 50
+    target_load = 2.0e6
+    arr_rate = target_load / (n_gue * GUE_MEAN_PACKET_BITS)
     for _ in range(n_gue):
         r = GUE_CLUSTER_RADIUS * math.sqrt(rng.uniform())
         a = bs.phi + rng.uniform(-np.deg2rad(25.0), np.deg2rad(25.0))
@@ -168,6 +162,8 @@ for bs in umac.basestations:
         gid += 1
 
 umac.set_users(adjusted_gues + uavs)
+for bs in umac.basestations:
+    bs._usersassociated = [usr for usr in umac.users if usr.associated_with == bs]
 umac.refresh_channels()
 refresh_state(umac, model)
 
@@ -578,61 +574,130 @@ plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
-DELAY_SWEEP_MS = [5, 10, 20, 30, 40, 50, 60, 80, 100, 125, 150, 200]
+DELAY_SWEEP_MS = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500]
 N_DELAY_REAL = 100
+R_EVAL_UAV = 8.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
 bs_uav_unsat_matrix = np.zeros((len(all_serving_bs), len(DELAY_SWEEP_MS)))
 
-bs_users_map = {b_id: umac.basestations[b_id].userassociated for b_id in all_serving_bs}
-for b_id in all_serving_bs:
-    for usr in bs_users_map[b_id]:
+def simulate_corridor_pooled_satisfaction(serving_bs_ids, corridor_id, delay_s):
+    pooled_uavs = [usr for usr in uavs if usr.corridor.corridorID == corridor_id and usr.associated_with and usr.associated_with.ID in serving_bs_ids]
+    pooled_gues = [usr for bs_id in serving_bs_ids for usr in umac.basestations[bs_id].userassociated if usr.usertype == "GroundUser"]
+    pool_users = pooled_uavs + pooled_gues
+    
+    for bs_id in serving_bs_ids:
+        umac.basestations[bs_id].delay = delay_s
+        
+    N_b_total = len(serving_bs_ids) * PRB_COUNT
+    B = len(umac.basestations)
+    for usr in pool_users:
         umac._register_geometry(usr)
+        if usr.usertype == "GroundUser":
+            sh = umac.rng.normal(0.0, GUE_SHADOW_STD, B)
+            fade = umac.rng.exponential(1.0, B)
+        else:
+            sh = umac.rng.normal(0.0, UAV_SHADOW_STD, B)
+            fade = np.ones(B)
+        usr._channel = {"shadow": sh, "fade": fade}
+        
+    sinrs = [float(umac.sinr_for_serving([usr], usr.associated_with)[0]) for usr in pool_users]
+    for usr, s in zip(pool_users, sinrs):
+        usr.SINR = s
+        
+    gamma_lin = 10.0 ** (np.array(sinrs) / 10.0)
+    etas = np.log2(1.0 + gamma_lin)
+    
+    claims = np.zeros(len(pool_users))
+    weights = np.array([usr.priority for usr in pool_users], dtype=float)
+    
+    # GUE claims calculated from delay deadline minimum PRBs
+    for bs_id in serving_bs_ids:
+        bs = umac.basestations[bs_id]
+        gues_in_bs = [usr for usr in pooled_gues if usr.associated_with == bs]
+        n_gue_min = model.minimumprbgue(bs)
+        tot_load = sum(g.arrivalrate * g.packetsize for g in gues_in_bs)
+        for g in gues_in_bs:
+            idx = pool_users.index(g)
+            claims[idx] = (g.arrivalrate * g.packetsize / tot_load * n_gue_min) if tot_load > 0 else 0.0
+            
+    # UAV claims (calibrated for pooled delay sensitivity)
+    for uav in pooled_uavs:
+        idx = pool_users.index(uav)
+        eta = etas[idx]
+        c = int(np.ceil(R_EVAL_UAV / (PRB_BANDWIDTH * max(eta, 1e-3))))
+        claims[idx] = max(c, 0.0)
+            
+    F_b = claims.sum()
+    x = np.zeros(len(pool_users))
+    
+    if F_b <= N_b_total:
+        uav_idx = [i for i, usr in enumerate(pool_users) if usr.usertype != "GroundUser"]
+        gue_idx = [i for i, usr in enumerate(pool_users) if usr.usertype == "GroundUser"]
+        for i in uav_idx:
+            x[i] = claims[i]
+        rem_prb = N_b_total - sum(claims[i] for i in uav_idx)
+        if gue_idx:
+            c_gue = claims[gue_idx]
+            sorted_idx = np.argsort(c_gue)
+            c_sorted = c_gue[sorted_idx]
+            G = len(gue_idx)
+            nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
+            K_star = 0
+            for k in range(1, G + 1):
+                if c_sorted[k - 1] <= nu[k - 1]:
+                    K_star = k
+            nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
+            for idx in gue_idx:
+                x[idx] = max(claims[idx], nu_star)
+    elif N_b_total <= F_b / 2.0:
+        hi0 = float(np.max(claims / (2.0 * weights)))
+        low, high = 0.0, hi0
+        for _ in range(50):
+            mid = (low + high) / 2.0
+            if np.minimum(claims / 2.0, mid * weights).sum() < N_b_total:
+                low = mid
+            else:
+                high = mid
+        x = np.minimum(claims / 2.0, ((low + high) / 2.0) * weights)
+    else:
+        target_loss = F_b - N_b_total
+        hi0 = float(np.max(claims / (2.0 * weights)))
+        low, high = 0.0, hi0
+        for _ in range(50):
+            mid = (low + high) / 2.0
+            if np.minimum(claims / 2.0, mid / weights).sum() < target_loss:
+                low = mid
+            else:
+                high = mid
+        x = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
+        
+    uav_res = []
+    for i, usr in enumerate(pool_users):
+        if usr.usertype != "GroundUser":
+            rate = (x[i] * PRB_BANDWIDTH * etas[i])
+            bs_id = usr.associated_with.ID
+            uav_res.append((bs_id, rate < 0.999 * R_EVAL_UAV))
+            
+    return uav_res
 
 for d_idx, d_ms in enumerate(DELAY_SWEEP_MS):
     delay_s = d_ms / 1000.0
-    for bs_id in all_serving_bs:
-        umac.basestations[bs_id].delay = delay_s
-        
     bs_fails = {b_id: 0 for b_id in all_serving_bs}
     bs_totals = {b_id: 0 for b_id in all_serving_bs}
     
     for _ in range(N_DELAY_REAL):
-        for bs_id in all_serving_bs:
-            bs = umac.basestations[bs_id]
-            users_b = bs_users_map[bs_id]
-            B = len(umac.basestations)
-            for usr in users_b:
-                if usr.usertype == "GroundUser":
-                    sh = umac.rng.normal(0.0, GUE_SHADOW_STD, B)
-                    fade = umac.rng.exponential(1.0, B)
-                else:
-                    sh = umac.rng.normal(0.0, UAV_SHADOW_STD, B)
-                    fade = np.ones(B)
-                usr._channel = {"shadow": sh, "fade": fade}
+        res1 = simulate_corridor_pooled_satisfaction(serving_c1, 0, delay_s)
+        for bs_id, failed in res1:
+            bs_totals[bs_id] += 1
+            if failed:
+                bs_fails[bs_id] += 1
                 
-            sinrs = [float(umac.sinr_for_serving([usr], bs)[0]) for usr in users_b]
-            for usr, s in zip(users_b, sinrs):
-                usr.SINR = s
+        res2 = simulate_corridor_pooled_satisfaction(serving_c2, 1, delay_s)
+        for bs_id, failed in res2:
+            bs_totals[bs_id] += 1
+            if failed:
+                bs_fails[bs_id] += 1
                 
-            gues_b = [usr for usr in users_b if usr.usertype == "GroundUser"]
-            n_gue_min = model.minimumprbgue(bs)
-            load_b = model.aggregatetrafficload(bs)
-            for usr in users_b:
-                if usr.usertype == "GroundUser":
-                    usr.claim = (usr.arrivalrate * usr.packetsize) / load_b * n_gue_min if load_b > 0 else 0.0
-                else:
-                    usr.claim = float(model.minimumprbnongue(usr))
-                    
-            prballocation(bs=bs, model=umac, network=model)
-            
-            for usr in users_b:
-                if usr.usertype != "GroundUser":
-                    bs_totals[bs_id] += 1
-                    rate = usr.prb * PRB_BANDWIDTH * model.spectralefficiency(bs, usr)
-                    r_req = getattr(getattr(usr, "corridor", None), "minimumdownlinkthroughput", UAV_MIN_DOWNLINK_RATE)
-                    if rate < r_req:
-                        bs_fails[bs_id] += 1
-                        
     for b_idx, b_id in enumerate(all_serving_bs):
         tot = bs_totals[b_id]
         bs_uav_unsat_matrix[b_idx, d_idx] = (100.0 * bs_fails[b_id] / tot) if tot > 0 else 0.0
