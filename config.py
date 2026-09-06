@@ -39,22 +39,20 @@ bs_count = len(bs_location)                     # 57
 assert bs_count == 57
 
 # ----------------------------------------------------------------------
-# UAV corridors (paper Table).
+# UAV corridors (Two corridors: C1 vertical at 150m, C2 horizontal at 120m)
 # For each corridor: [xmin, xmax, ymin, ymax] and the (fixed) altitude.
 # ----------------------------------------------------------------------
 UAV_corridors = [
     [-320, -280, -400, 400],
-    [-120, -80, -400, 400],
-    [80, 120, -400, 400],
-    [280, 320, -400, 400],
+    [-320, 530, 500, 540],
 ]
-UAV_corridor_heights = [150.0, 120.0, 120.0, 150.0]
-uav_count = 3                       # UAVs (corridor points) per corridor
+UAV_corridor_heights = [150.0, 120.0]
+uav_counts = [5, 10]                 # UAVs per corridor (5 for Corridor 1, 10 for Corridor 2)
+uav_count = 5                        # Reference count
 
 # ----------------------------------------------------------------------
 # Ground users: 50 GUEs per site, scattered uniformly in a disk of radius
-# ISD/2 = 250 m around each of the 19 site locations (deviation from the
-# paper's uniform deployment over QG - requested for the comparison study).
+# ISD/2 = 250 m around each of the 19 site locations.
 # ----------------------------------------------------------------------
 QG = [-750.0, 750.0]                # paper region (kept for reference)
 GUE_PER_SITE = 50
@@ -75,9 +73,7 @@ def sample_gue_coords():
 
 # ----------------------------------------------------------------------
 # UAV corridor positions: one fixed pool of UAV_POOL_MAX positions per
-# corridor.  A network with uavs_per_corridor <= UAV_POOL_MAX takes the
-# first positions, so the 10-UAV/corridor comparison network contains the
-# 3-UAV/corridor positions (same deployment, only the UAV count changes).
+# corridor.
 # ----------------------------------------------------------------------
 UAV_POOL_MAX = 10
 
@@ -85,27 +81,33 @@ UAV_POOL_MAX = 10
 def sample_uav_coords():
     """Non-overlapping UAV positions per corridor.
 
-    Each corridor is divided along its length into UAV_POOL_MAX equal slots
-    and one UAV is placed in each slot (random across the corridor width,
-    jittered within the middle half of the slot), so that any two UAVs of
-    the same corridor are at least half a slot (40 m for an 800 m corridor)
-    apart and never overlap.
+    For vertical corridors (dy >= dx), slots along Y.
+    For horizontal corridors (dx > dy), slots along X.
     """
     pool = []
     for cxmin, cxmax, cymin, cymax in UAV_corridors:
-        slot = (cymax - cymin) / UAV_POOL_MAX
-        pts = []
-        for k in range(UAV_POOL_MAX):
-            yc = cymin + (k + 0.5) * slot
-            pts.append((rng.uniform(cxmin, cxmax),
-                        yc + rng.uniform(-0.25 * slot, 0.25 * slot)))
+        dx = cxmax - cxmin
+        dy = cymax - cymin
+        if dy >= dx:
+            slot = dy / UAV_POOL_MAX
+            pts = []
+            for k in range(UAV_POOL_MAX):
+                yc = cymin + (k + 0.5) * slot
+                pts.append((rng.uniform(cxmin, cxmax),
+                            yc + rng.uniform(-0.25 * slot, 0.25 * slot)))
+        else:
+            slot = dx / UAV_POOL_MAX
+            pts = []
+            for k in range(UAV_POOL_MAX):
+                xc = cxmin + (k + 0.5) * slot
+                pts.append((xc + rng.uniform(-0.25 * slot, 0.25 * slot),
+                            rng.uniform(cymin, cymax)))
         pool.append(pts)
     return pool
 
 
 def uav_pool_indices(n):
-    """Indices of n evenly spread slots out of the UAV_POOL_MAX pool, so a
-    smaller network uses a subset of the larger network's UAV positions."""
+    """Indices of n evenly spread slots out of the UAV_POOL_MAX pool."""
     n = min(n, UAV_POOL_MAX)
     return [int(round(v)) for v in np.linspace(0, UAV_POOL_MAX - 1, n)]
 
@@ -152,14 +154,11 @@ TILT_INIT = np.deg2rad(0.0)
 GUE_ARRIVAL_MIN = 2.0            # packets/s
 GUE_ARRIVAL_MAX = 10.0
 GUE_MEAN_PACKET_BITS = 0.1 * 1024 * 1024 * 8    # 0.1 MiB mean packet size
-# Mean cell-level sojourn-time constraint D_cell (Prop. 1). The repository's
-# original 200 ns makes the required service rate physically impossible
-# (N_GUE,min >> N_b for every cell), so a representative eMBB value is used.
 D_CELL = 0.05                    # 50 ms
 
 # UAV corridor minimum downlink rate (Eq. 18) and max PRBs per UAV (Eq. 22)
-UAV_MIN_DOWNLINK_RATE = 10e6     # bps
-UAV_MAX_PRBS = 10                # n_a^max
+UAV_MIN_DOWNLINK_RATE = 25e6     # 25 Mbps (increased claims)
+UAV_MAX_PRBS = 25                # n_a^max
 
 # ----------------------------------------------------------------------
 # Optimization (Algorithms 1-3)

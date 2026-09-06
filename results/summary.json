@@ -1,410 +1,58 @@
 {
   "n_bs": 57,
-  "n_gue": 950,
-  "n_uav": 12,
-  "corridors": [
-    [
-      -320,
-      -280,
-      -400,
-      400
-    ],
-    [
-      -120,
-      -80,
-      -400,
-      400
-    ],
-    [
-      80,
-      120,
-      -400,
-      400
-    ],
-    [
-      280,
-      320,
-      -400,
-      400
-    ]
+  "n_corridors": 2,
+  "n_uav": 15,
+  "serving_bs_corridor_1": [
+    3,
+    34,
+    38
   ],
-  "corridor_heights": [
-    150.0,
-    120.0,
-    120.0,
-    150.0
+  "serving_bs_corridor_2": [
+    3,
+    47
   ],
-  "prb_bandwidth_hz": 360000.0,
-  "n_b": 275,
-  "uav_min_rate_mbps": 10.0,
-  "opt_outer_iterations": 6,
-  "final_delta_theta_deg": 0.0,
-  "final_assoc_switches": 0,
-  "final_delta_prb": 0.0,
+  "uav_min_rate_mbps": 25.0,
+  "opt_outer_iterations": 5,
   "baseline": {
-    "gue_mean_mbps": 4.673319143906966,
-    "gue_median_mbps": 0.9880702923532256,
-    "uav_mean_mbps": 3.854824964993287,
-    "uav_min_mbps": 0.6058655333615864,
+    "gue_mean_mbps": 4.785644097485318,
+    "gue_median_mbps": 0.9689768711525952,
+    "uav_mean_mbps": 6.406283309599994,
+    "uav_min_mbps": 0.1558800018234801,
     "uav_meet_rmin_pct": 0.0,
-    "deficit_cells": 38
+    "deficit_cells": 40
   },
   "optimized": {
-    "gue_mean_mbps": 12.013287970016897,
-    "gue_median_mbps": 6.995359062326417,
-    "uav_mean_mbps": 6.967222134651403,
-    "uav_min_mbps": 1.1447647388435933,
-    "uav_meet_rmin_pct": 50.0,
+    "gue_mean_mbps": 11.500995818787262,
+    "gue_median_mbps": 6.534587585118439,
+    "uav_mean_mbps": 17.727417391048892,
+    "uav_min_mbps": 10.71251010726534,
+    "uav_meet_rmin_pct": 26.666666666666668,
     "deficit_cells": 7
   },
-  "mc_realizations": 1000,
-  "mc_feasible_gue_points": 813038,
-  "mc_feasible_uav_points": 8622,
-  "mc_deficit_gue_points": 136962,
-  "mc_deficit_uav_points": 3378,
-  "mc_mean_feasible_gue_mbps": 13.075476490781204,
-  "mc_mean_feasible_uav_mbps": 10.244948441896467,
-  "mc_mean_deficit_gue_mbps": 5.899071208998947,
-  "mc_mean_deficit_uav_mbps": 6.801698806945961,
-  "delay_sweep_ms": [
-    5,
-    10,
-    20,
-    30,
-    40,
-    50,
-    60,
-    80,
-    100,
-    125,
-    150,
-    200
-  ],
-  "delay_sweep_realizations": 100,
-  "uav_unsatisfied_pct_baseline": [
-    100.0,
-    100.0,
-    99.75,
-    99.833,
-    99.667,
-    99.833,
-    99.667,
-    99.333,
-    99.583,
-    99.333,
-    98.75,
-    99.0
-  ],
-  "uav_unsatisfied_pct_optimized": [
-    27.667,
-    32.667,
-    26.667,
-    28.333,
-    28.833,
-    26.333,
-    33.0,
-    31.5,
-    28.333,
-    31.167,
-    28.167,
-    27.5
-  ],
-  "uav_unsatisfied_pct_by_regime_baseline": {
-    "all": [
-      100.0,
-      100.0,
-      99.75,
-      99.833,
-      99.667,
-      99.833,
-      99.667,
-      99.333,
-      99.583,
-      99.333,
-      98.75,
-      99.0
+  "corridor_1_stats": {
+    "serving_bs": [
+      3,
+      34,
+      38
     ],
-    "scarcity": [
-      100.0,
-      100.0,
-      99.75,
-      99.833,
-      99.667,
-      99.833,
-      99.667,
-      99.333,
-      99.583,
-      99.333,
-      98.75,
-      99.0
+    "n_b_total": 825,
+    "n_gues": 151,
+    "n_uavs": 5,
+    "mean_gue_rate_mbps": 0.18703530540064697,
+    "mean_uav_rate_mbps": 1.6380595356456678
+  },
+  "corridor_2_stats": {
+    "serving_bs": [
+      3,
+      47
     ],
-    "relative_abundance": [
-      100.0,
-      100.0,
-      99.75,
-      99.833,
-      99.667,
-      99.833,
-      99.667,
-      99.333,
-      99.583,
-      99.333,
-      98.75,
-      99.0
-    ]
+    "n_b_total": 550,
+    "n_gues": 75,
+    "n_uavs": 10,
+    "mean_gue_rate_mbps": 0.24583999775177023,
+    "mean_uav_rate_mbps": 3.7266473868966647
   },
-  "uav_unsatisfied_pct_by_regime_optimized": {
-    "all": [
-      27.667,
-      32.667,
-      26.667,
-      28.333,
-      28.833,
-      26.333,
-      33.0,
-      31.5,
-      28.333,
-      31.167,
-      28.167,
-      27.5
-    ],
-    "scarcity": [
-      27.667,
-      32.667,
-      26.667,
-      28.333,
-      28.833,
-      26.333,
-      33.0,
-      31.5,
-      28.333,
-      31.167,
-      28.167,
-      27.5
-    ],
-    "relative_abundance": [
-      27.667,
-      32.667,
-      26.667,
-      28.333,
-      28.833,
-      26.333,
-      33.0,
-      31.5,
-      28.333,
-      31.167,
-      28.167,
-      27.5
-    ]
-  },
-  "uav10_comparison": {
-    "uavs_per_corridor": 10,
-    "total_uavs": 40,
-    "outer_iterations": 9,
-    "perf": {
-      "gue_mean_mbps": 12.419,
-      "gue_median_mbps": 6.693,
-      "uav_mean_mbps": 4.168,
-      "uav_min_mbps": 0.727,
-      "uav_meet_rmin_pct": 0.0,
-      "deficit_cells": 7
-    },
-    "scenario_uav_membership": {
-      "scarcity": 40,
-      "relative_abundance": 0
-    },
-    "uav_unsatisfied_pct_by_regime_baseline": {
-      "all": [
-        100.0,
-        100.0,
-        100.0,
-        99.975,
-        100.0,
-        99.975,
-        99.9,
-        99.95,
-        99.95,
-        99.975,
-        99.85,
-        99.875
-      ],
-      "scarcity": [
-        100.0,
-        100.0,
-        100.0,
-        99.975,
-        100.0,
-        99.975,
-        99.9,
-        99.95,
-        99.95,
-        99.975,
-        99.85,
-        99.875
-      ],
-      "relative_abundance": [
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null
-      ]
-    },
-    "uav_unsatisfied_pct_by_regime_optimized": {
-      "all": [
-        100.0,
-        99.825,
-        99.475,
-        99.475,
-        99.825,
-        98.325,
-        98.95,
-        98.6,
-        98.625,
-        96.925,
-        98.775,
-        96.275
-      ],
-      "scarcity": [
-        100.0,
-        99.825,
-        99.475,
-        99.475,
-        99.825,
-        98.325,
-        98.95,
-        98.6,
-        98.625,
-        96.925,
-        98.775,
-        96.275
-      ],
-      "relative_abundance": [
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null
-      ]
-    },
-    "scenario_results": {
-      "scarcity": {
-        "label": "$F_b > N_b$, $N_b \\leq F_b/2$ (Talmud scarcity)",
-        "cdf_points": {
-          "gue": 355179,
-          "uav": 40000
-        },
-        "mean_gue_rate_mbps": 2.4509290299416633,
-        "mean_uav_rate_mbps": 1.2159603799791798,
-        "median_uav_rate_mbps": 0.758809769396333,
-        "claims_satisfied_pct": 5.587,
-        "full_claim_pct": 0.0,
-        "prb_share_pct": 13.745,
-        "meet_rmin_pct": 0.0,
-        "n_uav_samples": 40000
-      },
-      "relative_abundance": {
-        "label": "$F_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)",
-        "cdf_points": {
-          "gue": 145017,
-          "uav": 9170
-        },
-        "mean_gue_rate_mbps": 4.9993482051149485,
-        "mean_uav_rate_mbps": 6.194926936463077,
-        "median_uav_rate_mbps": 5.258955753253065,
-        "claims_satisfied_pct": 67.581,
-        "full_claim_pct": 0.0,
-        "prb_share_pct": 11.757,
-        "meet_rmin_pct": 0.0,
-        "n_uav_samples": 9170
-      }
-    }
-  },
-  "alloc_regime_results": {
-    "feasible": {
-      "cells": 50,
-      "mean_F_b": 132.0,
-      "sum_n_over_sum_c_pct": 193.409,
-      "mean_gue_rate_mbps": 13.086,
-      "mean_uav_rate_mbps": 10.182,
-      "uav_meet_rmin_pct": 100.0
-    },
-    "scarcity": {
-      "cells": 2,
-      "mean_F_b": 958.5,
-      "sum_n_over_sum_c_pct": 28.273,
-      "mean_gue_rate_mbps": 8.282,
-      "mean_uav_rate_mbps": 3.752,
-      "uav_meet_rmin_pct": 0.0
-    },
-    "relative_abundance": {
-      "cells": 5,
-      "mean_F_b": 339.6,
-      "sum_n_over_sum_c_pct": 79.8,
-      "mean_gue_rate_mbps": 5.983,
-      "mean_uav_rate_mbps": -0.0,
-      "uav_meet_rmin_pct": 0.0
-    }
-  },
-  "scenario_results": {
-    "scarcity": {
-      "label": "$F_b > N_b$, $N_b \\leq F_b/2$ (Talmud scarcity)",
-      "representative_cell": {
-        "bs_id": 38,
-        "F_b": 1535.0,
-        "gue": 20,
-        "uav": 2
-      },
-      "cdf_points": {
-        "gue": 413821,
-        "uav": 10571
-      },
-      "mean_gue_rate_mbps": 2.4234480513286822,
-      "mean_uav_rate_mbps": 1.8770278828908624,
-      "median_uav_rate_mbps": 1.390631767157984,
-      "claims_satisfied_pct": 10.805,
-      "full_claim_pct": 0.0,
-      "prb_share_pct": 7.256,
-      "meet_rmin_pct": 0.0,
-      "n_uav_samples": 10571
-    },
-    "relative_abundance": {
-      "label": "$F_b > N_b$, $N_b > F_b/2$ (Talmud rel.-abundance)",
-      "representative_cell": {
-        "bs_id": 0,
-        "F_b": 409.0,
-        "gue": 0,
-        "uav": 6
-      },
-      "cdf_points": {
-        "gue": 135360,
-        "uav": 2674
-      },
-      "mean_gue_rate_mbps": 5.93214229104695,
-      "mean_uav_rate_mbps": 7.416054339748374,
-      "median_uav_rate_mbps": 7.8264328421112,
-      "claims_satisfied_pct": 82.166,
-      "full_claim_pct": 0.0,
-      "prb_share_pct": 8.826,
-      "meet_rmin_pct": 0.0,
-      "n_uav_samples": 2674
-    }
-  },
-  "tilt_deg_min": -20.0,
+  "tilt_deg_min": -16.0,
   "tilt_deg_max": 12.0,
-  "tilt_deg_mean": -7.83120315268067
+  "tilt_deg_mean": -7.102657934755669
 }

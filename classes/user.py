@@ -3,7 +3,7 @@ import numpy as np
 from typing import TYPE_CHECKING
 from config import (
     rng, QG, GUE_ARRIVAL_MIN, GUE_ARRIVAL_MAX, GUE_MEAN_PACKET_BITS,
-    UAV_corridor_heights,
+    UAV_corridor_heights, UAV_MIN_DOWNLINK_RATE,
 )
 
 if TYPE_CHECKING:
@@ -164,7 +164,7 @@ class UAVcorridor:
         self._coord = [float(v) for v in coord]
         self._corridorID = corridorID
         self._users: "list[UAV]" = []
-        self._minthroughput = 10e6      # R_min^u (Eq. 18)
+        self._minthroughput = UAV_MIN_DOWNLINK_RATE      # R_min^u (Eq. 18)
 
     @property
     def height(self) -> float:
