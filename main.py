@@ -566,6 +566,53 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
 plt.close(fig)
 
+# ---- Fig 5b: Multi-BS PRB Allocation — Water-filling Scenario (F_slice <= N_slice) ----
+N_slice_wf = 300.0  # Water-filling / abundance: N_slice >= F_slice (219 PRBs)
+alloc_wf = np.zeros(len(display_users))
+uav_idx = [i for i, usr in enumerate(display_users) if usr.usertype != "GroundUser"]
+gue_idx = [i for i, usr in enumerate(display_users) if usr.usertype == "GroundUser"]
+
+for i in uav_idx:
+    alloc_wf[i] = claims[i]
+
+rem_prb = N_slice_wf - sum(claims[i] for i in uav_idx)
+if gue_idx:
+    c_gue = claims[gue_idx]
+    sorted_idx = np.argsort(c_gue)
+    c_sorted = c_gue[sorted_idx]
+    G = len(gue_idx)
+    nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
+    K_star = 0
+    for k in range(1, G + 1):
+        if c_sorted[k - 1] <= nu[k - 1]:
+            K_star = k
+    nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
+    for idx in gue_idx:
+        alloc_wf[idx] = max(claims[idx], nu_star)
+
+equal_split_wf = [N_slice_wf / len(display_users)] * len(display_users)
+
+fig, ax = plt.subplots(figsize=(12, 5.5))
+ax.bar(xidx - 1.5*width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx - 0.5*width, half_claims, width, label="Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
+ax.bar(xidx + 0.5*width, alloc_wf, width, label="Allocated PRBs $n_e$ (Water-filling)", color="coral", edgecolor="black")
+ax.bar(xidx + 1.5*width, equal_split_wf, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
+
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
+
+ax.set_xticks(xidx)
+ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
+ax.set_xlabel(f"Selected Active Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Active GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
+ax.set_ylabel("PRBs", fontsize=10)
+ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.15)
+ax.set_title(f"Multi-BS Serving Corridor PRB Allocation — Water-Filling Scenario ($F_{{slice}} \\leq N_{{slice}}$, $N_{{slice}}$={N_slice_wf:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs)", fontsize=11)
+ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.grid(axis="y", linestyle="--", alpha=0.5)
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150)
+plt.close(fig)
+
 # ---- Fig 6: baseline vs optimized ---------------------------------------
 fig, ax = plt.subplots(figsize=(9, 5))
 keys = ["gue_mean_mbps", "uav_mean_mbps", "uav_min_mbps", "uav_meet_rmin_pct"]
