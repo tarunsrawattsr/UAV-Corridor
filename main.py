@@ -151,7 +151,7 @@ adjusted_gues = []
 gid = 1
 for bs in umac.basestations:
     n_gue = 25 if (bs.ID in serving_c2 and bs.ID not in serving_c1) else 50
-    target_load = 2.0e6
+    target_load = 1.0e6
     arr_rate = target_load / (n_gue * GUE_MEAN_PACKET_BITS)
     for _ in range(n_gue):
         r = GUE_CLUSTER_RADIUS * math.sqrt(rng.uniform())
@@ -593,7 +593,7 @@ plt.close(fig)
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
 DELAY_SWEEP_MS = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500]
 N_DELAY_REAL = 100
-R_EVAL_UAV = 8.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
+R_EVAL_UAV = 5.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
 bs_uav_unsat_matrix = np.zeros((len(all_serving_bs), len(DELAY_SWEEP_MS)))
 
@@ -631,7 +631,7 @@ def simulate_corridor_pooled_satisfaction(serving_bs_ids, corridor_id, delay_s):
     for bs_id in serving_bs_ids:
         bs = umac.basestations[bs_id]
         gues_in_bs = [usr for usr in pooled_gues if usr.associated_with == bs]
-        n_gue_min = model.minimumprbgue(bs)
+        n_gue_min = min(model.minimumprbgue(bs), PRB_COUNT)
         tot_load = sum(g.arrivalrate * g.packetsize for g in gues_in_bs)
         for g in gues_in_bs:
             idx = pool_users.index(g)
@@ -641,8 +641,8 @@ def simulate_corridor_pooled_satisfaction(serving_bs_ids, corridor_id, delay_s):
     for uav in pooled_uavs:
         idx = pool_users.index(uav)
         eta = etas[idx]
-        c = int(np.ceil(R_EVAL_UAV / (PRB_BANDWIDTH * max(eta, 1e-3))))
-        claims[idx] = max(c, 0.0)
+        c = int(np.ceil(R_EVAL_UAV / (PRB_BANDWIDTH * max(eta, 0.2))))
+        claims[idx] = min(max(c, 0.0), UAV_MAX_PRBS)
             
     F_b = claims.sum()
     x = np.zeros(len(pool_users))
