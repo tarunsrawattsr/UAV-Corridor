@@ -232,30 +232,70 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig2_convergence.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 3: optimized tilts (per site, mean over sectors) ---------------
-fig, ax = plt.subplots(figsize=(9, 9))
-site_x, site_y, site_tilt = [], [], []
-for site in sorted({(bs.location[0], bs.location[1]) for bs in umac.basestations}):
-    tilts = [np.rad2deg(bs.theta) for bs in umac.basestations
-             if (bs.location[0], bs.location[1]) == site]
-    site_x.append(site[0])
-    site_y.append(site[1])
-    site_tilt.append(float(np.mean(tilts)))
-sc = ax.scatter(site_x, site_y, c=site_tilt, s=280, cmap="coolwarm",
-                edgecolor="k", linewidth=0.5)
-for x, y, t in zip(site_x, site_y, site_tilt):
-    ax.text(x, y, f"{t:.0f}", ha="center", va="center", fontsize=6)
+# ---- Fig 3: optimized tilts (2-panel: spatial sector map + distribution) ---
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
+
+# Panel (a): Spatial sector map
+site_coords = sorted(list({(bs.location[0], bs.location[1]) for bs in umac.basestations}))
+for sx, sy in site_coords:
+    ax1.plot(sx, sy, 'ko', markersize=5, zorder=3)
+
+# Draw corridor boxes
 for corridor in umac.corridors:
     x0, x1, y0, y1 = corridor.coord
-    ax.add_patch(patches.Rectangle((x0, y0), x1 - x0, y1 - y0,
-                                   fill=False, edgecolor="tab:green",
-                                   linewidth=1.5))
-plt.colorbar(sc, ax=ax, label=r"$\theta_b$ (deg, $+$ = up-tilt)")
-ax.set_xlim(-1250, 1250)
-ax.set_ylim(-1250, 1250)
-ax.set_aspect("equal")
-ax.set_title("Optimized vertical tilts (mean over 3 sectors per site)")
-ax.grid(alpha=0.3)
+    rect = patches.Rectangle((x0, y0), x1 - x0, y1 - y0, linewidth=1.5,
+                             edgecolor="darkgreen", facecolor="lightgreen", alpha=0.35, zorder=2)
+    ax1.add_patch(rect)
+
+# Draw sector arrows colored by tilt
+norm = plt.Normalize(vmin=-16, vmax=12)
+cmap = plt.cm.coolwarm
+arrow_len = 110.0
+
+for bs in umac.basestations:
+    bx, by = bs.location
+    phi = bs.phi
+    tilt_deg = np.rad2deg(bs.theta)
+    dx = arrow_len * np.cos(phi)
+    dy = arrow_len * np.sin(phi)
+    col = cmap(norm(tilt_deg))
+    is_serving = bs.ID in all_serving_bs
+    lw = 2.2 if is_serving else 1.2
+    ax1.annotate('', xy=(bx + dx, by + dy), xytext=(bx, by),
+                 arrowprops=dict(arrowstyle="-|>", color=col, lw=lw, mutation_scale=12), zorder=4)
+    if is_serving:
+        ax1.text(bx + 1.25*dx, by + 1.25*dy, f"BS{bs.ID}\n({tilt_deg:+.0f}°)",
+                 fontsize=7.5, ha='center', va='center', fontweight='bold', color='darkred',
+                 bbox=dict(boxstyle='round,pad=0.15', facecolor='white', alpha=0.8, edgecolor='none'))
+
+sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+sm.set_array([])
+cbar = fig.colorbar(sm, ax=ax1, fraction=0.046, pad=0.04)
+cbar.set_label(r"Optimized Vertical Tilt $\theta_b^*$ (deg, $+$ = uptilt)", fontsize=9.5)
+
+ax1.set_xlim(-1250, 1250)
+ax1.set_ylim(-1250, 1250)
+ax1.set_aspect("equal")
+ax1.set_xlabel("x (m)", fontsize=10)
+ax1.set_ylabel("y (m)", fontsize=10)
+ax1.set_title("(a) Optimized 3-Sector Antenna Tilts Across Network", fontsize=11)
+ax1.grid(alpha=0.3)
+
+# Panel (b): Tilt distribution comparison (Corridor-serving vs Ground-serving)
+serving_tilts = [np.rad2deg(umac.basestations[b].theta) for b in all_serving_bs]
+ground_tilts = [np.rad2deg(bs.theta) for bs in umac.basestations if bs.ID not in all_serving_bs]
+
+ax2.hist([ground_tilts, serving_tilts], bins=np.arange(-18, 16, 3), stacked=True,
+         label=[f"Ground-Serving BSs ({len(ground_tilts)} BSs)", f"Corridor-Serving BSs ({len(serving_tilts)} BSs)"],
+         color=["tab:blue", "tab:red"], edgecolor="black", alpha=0.85)
+
+ax2.axvline(0, color="gray", linestyle="--", linewidth=1.2, label="Horizon ($\\theta=0^\\circ$)")
+ax2.set_xlabel(r"Optimized Vertical Tilt $\theta_b^*$ (deg)", fontsize=10)
+ax2.set_ylabel("Base Station Count", fontsize=10)
+ax2.set_title("(b) Vertical Tilt Adaptation by Service Role", fontsize=11)
+ax2.legend(fontsize=9, loc="upper left")
+ax2.grid(alpha=0.3)
+
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150)
 plt.close(fig)
@@ -613,25 +653,53 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), 
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 6: baseline vs optimized ---------------------------------------
-fig, ax = plt.subplots(figsize=(9, 5))
-keys = ["gue_mean_mbps", "uav_mean_mbps", "uav_min_mbps", "uav_meet_rmin_pct"]
-labels6 = ["GUE mean\nrate (Mbps)", "UAV mean\nrate (Mbps)",
-           "UAV min\nrate (Mbps)", "UAV meeting\n$R_{min}^u$ (%)"]
-xpos = np.arange(len(keys))
-b0 = [baseline[k] for k in keys]
-b1 = [optimized[k] for k in keys]
-ax.bar(xpos - 0.19, b0, 0.38, color="tab:gray", label="$\\theta=0$ (baseline)")
-ax.bar(xpos + 0.19, b1, 0.38, color="tab:blue", label="Algorithm 3 ($\\theta^*$)")
-for i, (v0, v1) in enumerate(zip(b0, b1)):
-    ax.text(i - 0.19, v0, f"{v0:.2f}", ha="center", va="bottom", fontsize=8)
-    ax.text(i + 0.19, v1, f"{v1:.2f}", ha="center", va="bottom", fontsize=8)
-ax.set_xticks(xpos)
-ax.set_xticklabels(labels6, fontsize=9)
-ax.set_ylabel("Value")
-ax.set_title("Algorithm 3 vs no optimization (same channel realization)")
-ax.legend()
-ax.grid(axis="y", linestyle="--", alpha=0.5)
+# ---- Fig 6: baseline vs optimized (2-Subplot: Rates + QoS/Deficit) ------
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+
+# Subplot (a): Rates in Mbps
+rate_labels = ["GUE Mean Rate", "UAV Mean Rate", "UAV Min Rate"]
+b_rates = [baseline["gue_mean_mbps"], baseline["uav_mean_mbps"], baseline["uav_min_mbps"]]
+o_rates = [optimized["gue_mean_mbps"], optimized["uav_mean_mbps"], optimized["uav_min_mbps"]]
+xpos = np.arange(len(rate_labels))
+w = 0.35
+
+rects1 = ax1.bar(xpos - w/2, b_rates, w, label=r"Baseline ($\theta=0^\circ$)", color="#7f7f7f", edgecolor="black")
+rects2 = ax1.bar(xpos + w/2, o_rates, w, label=r"Algorithm 3 ($\theta^*$)", color="tab:blue", edgecolor="black")
+
+for r1, r2, b_val, o_val in zip(rects1, rects2, b_rates, o_rates):
+    ax1.text(r1.get_x() + r1.get_width()/2, b_val + 0.25, f"{b_val:.2f}", ha='center', va='bottom', fontsize=8.5)
+    gain = ((o_val - b_val)/b_val*100) if b_val > 0 else 0
+    ax1.text(r2.get_x() + r2.get_width()/2, o_val + 0.25, f"{o_val:.2f}\n(+{gain:.0f}%)", ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='tab:blue')
+
+ax1.set_xticks(xpos)
+ax1.set_xticklabels(rate_labels, fontsize=9.5)
+ax1.set_ylabel("Throughput (Mbps)", fontsize=10)
+ax1.set_ylim(0, max(o_rates) * 1.3)
+ax1.set_title("(a) Throughput Performance Gains", fontsize=11)
+ax1.legend(fontsize=9, loc="upper left")
+ax1.grid(axis="y", linestyle="--", alpha=0.4)
+
+# Subplot (b): Network QoS & Deficit
+qos_labels = [r"UAV QoS Satisfaction (%)", r"Deficit Cells ($N_{def}$)"]
+b_qos = [baseline["uav_meet_rmin_pct"], baseline["deficit_cells"]]
+o_qos = [optimized["uav_meet_rmin_pct"], optimized["deficit_cells"]]
+xpos2 = np.arange(len(qos_labels))
+
+rects3 = ax2.bar(xpos2 - w/2, b_qos, w, label=r"Baseline ($\theta=0^\circ$)", color="#7f7f7f", edgecolor="black")
+rects4 = ax2.bar(xpos2 + w/2, o_qos, w, label=r"Algorithm 3 ($\theta^*$)", color="tab:green", edgecolor="black")
+
+for r3, r4, b_v, o_v in zip(rects3, rects4, b_qos, o_qos):
+    ax2.text(r3.get_x() + r3.get_width()/2, b_v + 1.0, f"{b_v:.1f}", ha='center', va='bottom', fontsize=8.5)
+    ax2.text(r4.get_x() + r4.get_width()/2, o_v + 1.0, f"{o_v:.1f}", ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='tab:green')
+
+ax2.set_xticks(xpos2)
+ax2.set_xticklabels(qos_labels, fontsize=9.5)
+ax2.set_ylabel("Value", fontsize=10)
+ax2.set_ylim(0, max(max(b_qos), max(o_qos)) * 1.25)
+ax2.set_title("(b) Reliability & Deficit Reduction", fontsize=11)
+ax2.legend(fontsize=9, loc="upper right")
+ax2.grid(axis="y", linestyle="--", alpha=0.4)
+
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig6_baseline_vs_optimized.png"), dpi=150)
 plt.close(fig)
@@ -802,32 +870,28 @@ fig.subplots_adjust(left=0.05, right=0.95, top=0.92, bottom=0.08)
 fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 8: Algorithm 2 regimes ----------------------------------------
-def algo2_scenario(bs):
-    users = bs.userassociated
-    if not users:
-        return np.zeros(0), "feasible", 0.0, {}
-    claims = np.array([max(u.claim, 0.0) for u in users])
-    weights = np.array([float(u.priority) for u in users])
-    F_b = float(claims.sum())
-    N_b = float(umac.prbcount)
-    x = np.zeros(len(users))
-    params = {}
+# ---- Fig 8: 4-Panel Comprehensive Pedagogical Demonstration ------------
+fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+
+user_labels_demo = [f"G{i}" for i in range(1, 7)] + [f"U{i}" for i in range(1, 6)]
+demo_claims = np.array([24.0]*6 + [15.0]*5)
+demo_weights = np.array([1.0]*6 + [1.0]*5)
+demo_half = demo_claims / 2.0
+F_demo = demo_claims.sum()  # 219 PRBs
+
+def solve_algo2_demo(N_b, claims=demo_claims, weights=demo_weights):
+    F_b = claims.sum()
+    x = np.zeros(len(claims))
     if F_b <= N_b:
-        is_uav = np.array([u.usertype != "GroundUser" for u in users])
-        n_tilde = N_b - float(claims[is_uav].sum())
-        cg = claims[~is_uav]
-        nu_star = 0.0
-        if len(cg) > 0:
-            cs = np.sort(cg)
-            for k in range(1, len(cs) + 1):
-                nu_k = (n_tilde - cs[k:].sum()) / k
-                if cs[k - 1] <= nu_k:
-                    nu_star = nu_k
-            x[~is_uav] = np.maximum(cg, nu_star)
-            params["nu_star"] = nu_star
-        x[is_uav] = claims[is_uav]
-        regime = "feasible"
+        uav_mask = np.array([False]*6 + [True]*5)
+        for i in range(len(claims)):
+            if uav_mask[i]:
+                x[i] = claims[i]
+        rem = N_b - claims[uav_mask].sum()
+        cg = claims[~uav_mask]
+        nu_star = rem / len(cg)
+        x[~uav_mask] = np.maximum(cg, nu_star)
+        return x, "water_filling", nu_star
     elif N_b <= F_b / 2.0:
         hi0 = float(np.max(claims / (2.0 * weights)))
         lo, hi = 0.0, hi0
@@ -838,9 +902,7 @@ def algo2_scenario(bs):
             else:
                 hi = mid
         lam = 0.5 * (lo + hi)
-        x = np.minimum(claims / 2.0, lam * weights)
-        params["lambda"] = lam
-        regime = "scarcity"
+        return np.minimum(claims / 2.0, lam * weights), "scarcity", lam
     else:
         target = F_b - N_b
         hi0 = float(np.max(claims / (2.0 * weights)))
@@ -852,105 +914,52 @@ def algo2_scenario(bs):
             else:
                 hi = mid
         mu = 0.5 * (lo + hi)
-        x = claims - np.minimum(claims / 2.0, mu / weights)
-        params["mu"] = mu
-        regime = "relative_abundance"
-    return x, regime, F_b, params
+        return claims - np.minimum(claims / 2.0, mu / weights), "relative_abundance", mu
 
-regime_order = ["feasible", "scarcity", "relative_abundance"]
-regime_labels = {
-    "feasible": r"$F_b \leq N_b$",
-    "scarcity": r"$F_b > N_b,\; N_b \leq F_b/2$",
-    "relative_abundance": r"$F_b > N_b,\; N_b > F_b/2$",
-}
+# Panel (a): Regime transition diagram vs PRB budget
+budget_x = np.linspace(40, 320, 100)
+ax_a = axes[0][0]
+ax_a.axvspan(40, F_demo/2.0, color="tab:red", alpha=0.20, label=r"Scarcity ($N_b \leq F_b/2$)")
+ax_a.axvspan(F_demo/2.0, F_demo, color="tab:orange", alpha=0.20, label=r"Relative Abundance ($F_b/2 < N_b < F_b$)")
+ax_a.axvspan(F_demo, 320, color="tab:blue", alpha=0.20, label=r"Water-Filling ($N_b \geq F_b$)")
+ax_a.axvline(F_demo/2.0, color="tab:red", linestyle="--", linewidth=1.5)
+ax_a.text(F_demo/2.0 + 2, 0.75, r"$F_b/2=109.5$", fontsize=8.5, color="darkred")
+ax_a.axvline(F_demo, color="tab:blue", linestyle="--", linewidth=1.5)
+ax_a.text(F_demo + 2, 0.75, r"$F_b=219.0$", fontsize=8.5, color="darkblue")
 
-regime_cells = {r: [] for r in regime_order}
-regime_stats = {r: dict(cells=0, f_sum=0.0, c_sum=0.0,
-                        gue_rate=[], uav_rate=[])
-                for r in regime_order}
-for bs in umac.basestations:
-    if not bs.userassociated:
-        continue
-    _, regime, F_b, _ = algo2_scenario(bs)
-    regime_cells[regime].append(bs)
-    st = regime_stats[regime]
-    st["cells"] += 1
-    st["f_sum"] += F_b
-    st["c_sum"] += float(sum(u.claim for u in bs.userassociated))
-    for u in bs.userassociated:
-        rate = u.prb * PRB_BANDWIDTH * model.spectralefficiency(bs, u)
-        if u.usertype != "GroundUser":
-            st["uav_rate"].append(rate)
-        else:
-            st["gue_rate"].append(rate)
+gue_curve = [solve_algo2_demo(b)[0][0] for b in budget_x]
+uav_curve = [solve_algo2_demo(b)[0][6] for b in budget_x]
+ax_a.plot(budget_x, gue_curve, color="tab:blue", lw=2.2, label=r"GUE Allocation $n_g$ ($c_g=24$)")
+ax_a.plot(budget_x, uav_curve, color="tab:purple", lw=2.2, linestyle="-.", label=r"UAV Allocation $n_u$ ($c_u=15$)")
 
-# ---- Fig 8: 2x2 panels ------------------------------------------------
-fig, axes = plt.subplots(2, 2, figsize=(13, 9))
-colors = {"feasible": "tab:blue", "scarcity": "tab:red",
-          "relative_abundance": "tab:orange"}
+ax_a.set_xlabel("Total Available PRB Budget $N_b$", fontsize=10)
+ax_a.set_ylabel("Allocated PRBs $n_e$", fontsize=10)
+ax_a.set_title(r"(a) Algorithm 2 Allocation Regimes vs PRB Supply $N_b$ ($F_b=219$)", fontsize=11)
+ax_a.legend(fontsize=8.5, loc="upper left")
+ax_a.grid(alpha=0.3)
 
-ax = axes[0][0]
-counts = [regime_stats[r]["cells"] for r in regime_order]
-bars = ax.barh(np.arange(len(regime_order))[::-1], counts,
-               color=[colors[r] for r in regime_order], edgecolor="black")
-ax.set_yticks(np.arange(len(regime_order))[::-1])
-ax.set_yticklabels([regime_labels[r] for r in regime_order], fontsize=9)
-ax.set_xlabel("Cells (out of active cells)")
-ax.set_title("(a) Cells per allocation regime at $\\theta^*$")
-for bar, c in zip(bars, counts):
-    ax.text(bar.get_width() + 0.4, bar.get_y() + bar.get_height() / 2,
-            f"{c}", va="center", fontsize=9)
-ax.set_xlim(0, max(counts) * 1.2 if max(counts) > 0 else 10)
-ax.grid(axis="x", alpha=0.3)
-
-
-def _panel(ax, bs, regime, params, title):
-    users = bs.userassociated
-    labels = [f"G{u.ID}" if u.usertype == "GroundUser" else f"U{u.ID}"
-              for u in users]
-    claims = np.array([max(u.claim, 0.0) for u in users])
-    half = claims / 2.0
-    alloc = np.array([float(u.prb) for u in users])
-    xidx = np.arange(len(users))
-    wdt = 0.30
-    ax.bar(xidx - wdt, claims, wdt, label="Claim $c_e$",
-           color="skyblue", edgecolor="black")
-    ax.bar(xidx, half, wdt, label="Half-claim $c_e/2$",
-           color="#dddddd", edgecolor="gray", hatch="//")
-    ax.bar(xidx + wdt, alloc, wdt, label="Allocated $n_e$",
-           color="coral", edgecolor="black")
+def draw_regime_panel(ax, N_b, panel_letter, regime_name, param_name):
+    alloc, reg, param = solve_algo2_demo(N_b)
+    xidx = np.arange(len(user_labels_demo))
+    w = 0.22
+    eq_split = [N_b / len(user_labels_demo)] * len(user_labels_demo)
+    
+    ax.bar(xidx - 1.5*w, demo_claims, w, label=r"Claim $c_e$", color="skyblue", edgecolor="black")
+    ax.bar(xidx - 0.5*w, demo_half, w, label=r"Half-claim $c_e/2$", color="#dddddd", edgecolor="gray", hatch="//")
+    ax.bar(xidx + 0.5*w, alloc, w, label=r"Allocated $n_e$", color="coral", edgecolor="black")
+    ax.bar(xidx + 1.5*w, eq_split, w, label=r"Equal split $N_b/|U|$", color="gold", edgecolor="black")
+    
     ax.set_xticks(xidx)
-    ax.set_xticklabels(labels, rotation=30 if len(labels) > 8 else 0,
-                       fontsize=7)
-    ax.set_ylabel("PRBs")
-    ax.set_title(title, fontsize=9)
-    ax.legend(fontsize=7, loc="upper right")
-    ax.grid(axis="y", alpha=0.3)
+    ax.set_xticklabels(user_labels_demo, fontsize=8.5)
+    ax.set_ylabel("PRBs", fontsize=10)
+    ax.set_title(f"({panel_letter}) {regime_name} ($N_b={N_b}$, $F_b={F_demo:.0f}$, {param_name}={param:.2f})", fontsize=10.5)
+    ax.legend(fontsize=8, loc="upper right", ncol=2)
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    ax.set_ylim(0, max(max(alloc), max(eq_split), max(demo_claims)) * 1.25)
 
-
-ex = {}
-for r in regime_order:
-    if regime_cells[r]:
-        ex[r] = max(regime_cells[r], key=lambda b: b.usercount)
-for r, target in [("feasible", "feasible"), ("scarcity", "scarcity"),
-                  ("relative_abundance", "relative_abundance")]:
-    if r not in ex:
-        continue
-    bs = ex[r]
-    _, _, F_b, params = algo2_scenario(bs)
-    extra = ""
-    if "nu_star" in params:
-        extra = fr", $\nu^*$={params['nu_star']:.1f}"
-    elif "lambda" in params:
-        extra = fr", $\lambda^*$={params['lambda']:.3f}"
-    elif "mu" in params:
-        extra = fr", $\mu^*$={params['mu']:.3f}"
-    title = (f"({ 'b' if r == 'feasible' else ('c' if r == 'scarcity' else 'd')}) "
-             + f"{regime_labels[r]} - BS {bs.ID}, "
-             f"$F_b$={F_b:.0f}, $N_b$={PRB_COUNT}{extra}")
-    _panel(axes[0][1] if r == "feasible" else
-           (axes[1][0] if r == "scarcity" else axes[1][1]),
-           bs, r, params, title)
+draw_regime_panel(axes[0][1], 300, "b", "Water-Filling / Abundance", r"$\nu^*$")
+draw_regime_panel(axes[1][0], 90, "c", "Talmudic Scarcity ($N_b \leq F_b/2$)", r"$\lambda^*$")
+draw_regime_panel(axes[1][1], 160, "d", "Talmudic Relative Abundance ($N_b > F_b/2$)", r"$\mu^*$")
 
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig8_alloc_regimes.png"), dpi=150)
@@ -976,6 +985,7 @@ for r in scen_order:
     rates_r = rates_c1 if r == "scarcity" else rates_c2
     ax.plot(np.sort(rates_r[r]["GroundUser"]), np.linspace(0, 1, len(rates_r[r]["GroundUser"])), color="tab:blue", linestyle="--", label="GUE")
     ax.plot(np.sort(rates_r[r]["UAV"]), np.linspace(0, 1, len(rates_r[r]["UAV"])), color="tab:red", linestyle="-", label="UAV")
+    ax.set_xlim(0, 50)
     ax.set_xlabel("User downlink throughput (Mbps)")
     ax.set_ylabel("CDF")
     ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\nCDF of downlink throughput ({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
