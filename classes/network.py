@@ -128,16 +128,17 @@ class Model:
         return int(np.ceil(rstar / (PRB_BANDWIDTH * etabar)))
 
     def minimumprbnongue(self, user) -> int:
-        """n_a^min, Eq. (27): PRBs to meet R_min^u at SINR gamma_a."""
+        """n_a^min, Eq. (27): PRBs to meet R_min^u at SINR gamma_a, bounded by n_a^max."""
         if user.usertype == "GroundUser":
             return 0
         r_min = getattr(getattr(user, "corridor", None), "minimumdownlinkthroughput", self.minimum_downlink_throughput)
         gamma_lin = self._sinr_linear(user)
         eta = np.log2(1.0 + gamma_lin)
         if eta <= 0:
-            return int(np.ceil(r_min / PRB_BANDWIDTH))
-        return int(np.ceil(r_min
-                           / (PRB_BANDWIDTH * eta)))
+            c = int(np.ceil(r_min / PRB_BANDWIDTH))
+        else:
+            c = int(np.ceil(r_min / (PRB_BANDWIDTH * eta)))
+        return min(c, self._maxprbnongue)
 
     def minimumspectralcorridor(self, basestation: "BaseStation",
                                 user: "UAV") -> float:

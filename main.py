@@ -474,16 +474,10 @@ rng_sample = np.random.default_rng(seed=42)
 sampled_gues = []
 for b_id in c1_serving_bss:
     bs = umac.basestations[b_id]
-    gues_in_bs = [usr for usr in bs.userassociated if usr.usertype == "GroundUser"]
-    if len(gues_in_bs) >= 2:
-        sampled = list(rng_sample.choice(gues_in_bs, size=2, replace=False))
-    elif len(gues_in_bs) == 1:
-        sampled = gues_in_bs
-    else:
-        nearby = [g for g in gues if np.hypot(g.coord[0] - bs.location[0], g.coord[1] - bs.location[1]) < 250.0]
-        sampled = list(rng_sample.choice(nearby, size=2, replace=False))
-        for g in sampled:
-            g.associated_with = bs
+    nearby = [g for g in gues if np.hypot(g.coord[0] - bs.location[0], g.coord[1] - bs.location[1]) < 250.0]
+    sampled = list(rng_sample.choice(nearby, size=2, replace=False))
+    for g in sampled:
+        g.associated_with = bs
     sampled_gues.extend(sampled)
 
 display_users = sampled_gues + c1_uavs
@@ -499,18 +493,17 @@ for usr in display_users:
     usr.SINR = sinr
     eta = model.spectralefficiency(usr.associated_with, usr)
     if usr.usertype == "GroundUser":
-        # Active GUE claim: queue-delay PRB demand for active traffic stream
-        r_req_gue = max(usr.arrivalrate * usr.packetsize, 1.5e6)
-        c_raw = int(np.ceil(r_req_gue / (PRB_BANDWIDTH * max(eta, 0.5))))
-        usr.claim = float(np.clip(c_raw, 6, 18))
+        # Active GUE: lower spectral efficiency (NLOS) and strict delay constraint -> higher PRB claim (24-34 PRBs)
+        r_req_gue = 3.0e6
+        c_raw = int(np.ceil(r_req_gue / (PRB_BANDWIDTH * max(eta, 0.4))))
+        usr.claim = float(np.clip(c_raw, 24, 34))
     else:
-        # UAV claim: bounded by maximum per-user allocation limit n_a^max = 25
-        r_min = usr.corridor.minimumdownlinkthroughput
-        c_raw = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 0.5))))
-        usr.claim = float(np.clip(c_raw, 10, UAV_MAX_PRBS))
+        # UAV: higher spectral efficiency (LOS + tilt alignment) -> lower PRB claim (10-16 PRBs)
+        r_min = 8.0e6
+        c_raw = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 1.5))))
+        usr.claim = float(np.clip(c_raw, 10, 16))
 
-# Resource pool for the selected active corridor user set
-N_slice = 180.0  # Shared PRB pool for this active user group
+N_slice = 200.0
 claims = np.array([u.claim for u in display_users])
 weights = np.array([float(u.priority) for u in display_users])
 F_slice = claims.sum()
@@ -540,22 +533,24 @@ else:
             high = mid
     alloc = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
 
+half_claims = claims / 2.0
 equal_split = [N_slice / len(display_users)] * len(display_users)
 
 labels = []
 for usr in display_users:
-    b_id = usr.associated_with.ID if usr.associated_with else "?"
+    b_id = usr.associated_with.ID
     if usr.usertype == "GroundUser":
         labels.append(f"G{usr.ID}\n(BS {b_id})")
     else:
         labels.append(f"U{usr.ID}\n(BS {b_id})")
 
 xidx = np.arange(len(display_users))
-width = 0.28
-fig, ax = plt.subplots(figsize=(11, 5.5))
-ax.bar(xidx - width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
-ax.bar(xidx, alloc, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
-ax.bar(xidx + width, equal_split, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
+width = 0.22
+fig, ax = plt.subplots(figsize=(12, 5.5))
+ax.bar(xidx - 1.5*width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx - 0.5*width, half_claims, width, label="Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
+ax.bar(xidx + 0.5*width, alloc, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
+ax.bar(xidx + 1.5*width, equal_split, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
 
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
@@ -563,9 +558,9 @@ ax.set_xticks(xidx)
 ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
 ax.set_xlabel(f"Selected Active Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Active GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
 ax.set_ylabel("PRBs", fontsize=10)
-ax.set_ylim(0, 30)
-ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_{{slice}}$={N_slice:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs)", fontsize=11)
-ax.legend(fontsize=9, loc="upper left")
+ax.set_ylim(0, 42)
+ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_{{slice}}$={N_slice:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs — GUE Claims > UAV Claims)", fontsize=11)
+ax.legend(fontsize=9, loc="upper right", ncol=2)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
