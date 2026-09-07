@@ -171,41 +171,59 @@ refresh_state(umac, model)
 # 3. Figures
 # ======================================================================
 
-# ---- Fig 1: deployment (hide UAVs, GUEs, Q_G) --------------------------
+# ---- Fig 1: deployment (19 BS Sites & 2 UAV Corridors) -----------------
 fig, ax = plt.subplots(figsize=(9, 9))
 site_x = [loc[0] for loc in SITES]
 site_y = [loc[1] for loc in SITES]
-ax.scatter(site_x, site_y, color="black", s=40, zorder=3, label="Cell Sites (19 sites)")
+ax.scatter(site_x, site_y, color="black", s=60, zorder=3, label="Base Stations (19 sites)")
 
-for i, loc in enumerate(bs_location):
-    x, y = loc[0], loc[1]
-    for az in (0, 120, 240):
-        dx, dy = 55 * np.cos(np.deg2rad(az)), 55 * np.sin(np.deg2rad(az))
-        ax.arrow(x, y, dx, dy, head_width=8, length_includes_head=True,
-                 color="tab:red", alpha=0.6)
+# Label each site with site number (Site 1 to Site 19)
+for i, (sx, sy) in enumerate(SITES, 1):
+    offset_x, offset_y = 0, 30
+    ha, va = "center", "bottom"
+    if i == 11:
+        offset_y = 30
+    elif i == 9:
+        offset_y = -35
+        va = "top"
+    elif i == 8:
+        offset_x, offset_y = 35, 10
+        ha = "left"
+    elif i == 7:
+        offset_x, offset_y = 35, -10
+        ha = "left"
+    ax.text(sx + offset_x, sy + offset_y, f"Site {i}", fontsize=9,
+            ha=ha, va=va, color="black", zorder=4)
 
-ax.plot([], [], color="tab:red", marker=">", linestyle="None", label="Sector Antennas (57 BSs)")
-
-for corridor in umac.corridors:
+for corridor_id, corridor in enumerate(umac.corridors):
     x0, x1, y0, y1 = corridor.coord
-    ax.add_patch(patches.Rectangle((x0, y0), x1 - x0, y1 - y0,
-                                   fill=True, facecolor="tab:green",
-                                   alpha=0.20, edgecolor="tab:green",
-                                   linewidth=2, zorder=2))
-    ax.text((x0 + x1) / 2, y1 + 30 if (y1 - y0) > 100 else y1 + 15,
-            f"Corridor {corridor.corridorID + 1} (h={corridor.height:.0f} m)",
-            ha="center", fontsize=9, fontweight="bold", color="darkgreen")
+    rect = patches.Rectangle((x0, y0), x1 - x0, y1 - y0,
+                             fill=True, facecolor="tab:green",
+                             alpha=0.25, edgecolor="darkgreen",
+                             linewidth=2, zorder=2)
+    ax.add_patch(rect)
+    
+    if corridor_id == 0:
+        # Corridor 1: text on its left tilted by 90 degrees, no height
+        ax.text(x0 - 40, (y0 + y1) / 2, "Corridor 1",
+                rotation=90, ha="center", va="center",
+                fontsize=11, fontweight="bold", color="darkgreen")
+    else:
+        # Corridor 2: text on top, no height
+        ax.text((x0 + x1) / 2, y1 + 35, "Corridor 2",
+                ha="center", va="bottom",
+                fontsize=11, fontweight="bold", color="darkgreen")
 
-ax.plot([], [], color="tab:green", linewidth=3, label="UAV Corridors (2 Corridors)")
+ax.plot([], [], color="darkgreen", linewidth=2.5, label="UAV Corridors (2 Corridors)")
 
 ax.set_xlim(-1300, 1300)
 ax.set_ylim(-1300, 1300)
 ax.set_aspect("equal")
-ax.set_xlabel("x (m)", fontsize=10)
-ax.set_ylabel("y (m)", fontsize=10)
-ax.set_title("Simulated Network: 19 Sites $\\times$ 3 Sectors = 57 BSs & 2 UAV Corridors", fontsize=11)
+ax.set_xlabel("x (m)", fontsize=10.5)
+ax.set_ylabel("y (m)", fontsize=10.5)
+ax.set_title("Simulated Network Deployment: 19 BS Sites & 2 UAV Corridors", fontsize=11.5)
 ax.grid(alpha=0.3)
-ax.legend(loc="upper right", fontsize=9)
+ax.legend(loc="upper right", fontsize=9.5, framealpha=0.95)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150)
 plt.close(fig)
