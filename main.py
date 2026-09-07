@@ -1014,6 +1014,85 @@ for r in scen_order:
     fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
     plt.close(fig)
 
+# ---- Fig 10: Talmudic Scarcity Scenario PRB Allocation -----------------
+gue_claims_10 = np.array([26.0, 24.0, 28.0, 25.0, 24.0, 27.0])
+uav_claims_10 = np.array([15.0, 14.0, 16.0, 15.0, 15.0])
+claims_10 = np.concatenate([gue_claims_10, uav_claims_10])
+weights_10 = np.ones(len(claims_10))
+half_claims_10 = claims_10 / 2.0
+F_b_10 = claims_10.sum()
+N_b_10 = 95.0
+
+hi0 = float(np.max(claims_10 / (2.0 * weights_10)))
+lo, hi = 0.0, hi0
+for _ in range(80):
+    mid = 0.5 * (lo + hi)
+    if np.minimum(claims_10 / 2.0, mid * weights_10).sum() < N_b_10:
+        lo = mid
+    else:
+        hi = mid
+lam_star_10 = 0.5 * (lo + hi)
+alloc_10 = np.minimum(claims_10 / 2.0, lam_star_10 * weights_10)
+equal_split_10 = [N_b_10 / len(user_labels_demo)] * len(user_labels_demo)
+
+xidx_demo = np.arange(len(user_labels_demo))
+w_demo = 0.22
+
+fig, ax = plt.subplots(figsize=(12, 5.5))
+ax.bar(xidx_demo - 1.5*w_demo, claims_10, w_demo, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx_demo - 0.5*w_demo, half_claims_10, w_demo, label=r"Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
+ax.bar(xidx_demo + 0.5*w_demo, alloc_10, w_demo, label=r"Allocated PRBs $n_e$ (Scarcity)", color="coral", edgecolor="black")
+ax.bar(xidx_demo + 1.5*w_demo, equal_split_10, w_demo, label=r"Equal split $N_b/|U|$", color="gold", edgecolor="black")
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
+
+ax.set_xticks(xidx_demo)
+ax.set_xticklabels(user_labels_demo, fontsize=9.5)
+ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=10.5)
+ax.set_ylabel("PRBs", fontsize=10.5)
+ax.set_ylim(0, max(claims_10) * 1.25)
+ax.set_title(f"Talmudic Scarcity Scenario ($F_b={F_b_10:.0f} > N_b={N_b_10:.0f},\\; N_b \\leq F_b/2,\\; \\lambda^*={lam_star_10:.2f}$)", fontsize=12, pad=10)
+ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.grid(axis="y", linestyle="--", alpha=0.5)
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig10_scarcity_prb_allocation.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig10.png"), dpi=150)
+plt.close(fig)
+
+# ---- Fig 13: Talmudic Relative Abundance Scenario PRB Allocation -------
+N_b_13 = 160.0
+target_loss_13 = F_b_10 - N_b_13
+hi0 = float(np.max(claims_10 / (2.0 * weights_10)))
+lo, hi = 0.0, hi0
+for _ in range(80):
+    mid = 0.5 * (lo + hi)
+    if np.minimum(claims_10 / 2.0, mid / weights_10).sum() < target_loss_13:
+        lo = mid
+    else:
+        hi = mid
+mu_star_13 = 0.5 * (lo + hi)
+alloc_13 = claims_10 - np.minimum(claims_10 / 2.0, mu_star_13 / weights_10)
+equal_split_13 = [N_b_13 / len(user_labels_demo)] * len(user_labels_demo)
+
+fig, ax = plt.subplots(figsize=(12, 5.5))
+ax.bar(xidx_demo - 1.5*w_demo, claims_10, w_demo, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx_demo - 0.5*w_demo, half_claims_10, w_demo, label=r"Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
+ax.bar(xidx_demo + 0.5*w_demo, alloc_13, w_demo, label=r"Allocated PRBs $n_e$ (Rel. Abundance)", color="coral", edgecolor="black")
+ax.bar(xidx_demo + 1.5*w_demo, equal_split_13, w_demo, label=r"Equal split $N_b/|U|$", color="gold", edgecolor="black")
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
+
+ax.set_xticks(xidx_demo)
+ax.set_xticklabels(user_labels_demo, fontsize=9.5)
+ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=10.5)
+ax.set_ylabel("PRBs", fontsize=10.5)
+ax.set_ylim(0, max(claims_10) * 1.25)
+ax.set_title(f"Talmudic Relative Abundance Scenario ($F_b={F_b_10:.0f} > N_b={N_b_13:.0f},\\; N_b > F_b/2,\\; \\mu^*={mu_star_13:.2f}$)", fontsize=12, pad=10)
+ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.grid(axis="y", linestyle="--", alpha=0.5)
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig13_relative_abundance_prb_allocation.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig13.png"), dpi=150)
+plt.close(fig)
+
 # Fig 11 and Fig 14: Unsatisfied UAVs vs Delay
 for r in scen_order:
     fig, ax = plt.subplots(figsize=(8, 5))
