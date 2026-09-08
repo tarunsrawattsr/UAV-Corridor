@@ -232,6 +232,7 @@ ax.set_ylabel("y (m)", fontsize=11)
 ax.grid(alpha=0.3)
 ax.legend(loc="upper right", fontsize=10, framealpha=0.95)
 fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150)
 plt.close(fig)
 
@@ -858,6 +859,7 @@ ax.set_title(r"Unsatisfied UAVs (%) vs Delay Deadline & Serving Base Station Sit
 ax.view_init(elev=24, azim=-42)
 
 fig.subplots_adjust(left=0.06, right=0.94, top=0.92, bottom=0.08)
+fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
 plt.close(fig)
 
