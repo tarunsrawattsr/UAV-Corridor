@@ -174,8 +174,8 @@ refresh_state(umac, model)
 # ---- Fig 1: deployment (Active BS Sites & 2 UAV Corridors) ------------
 fig, ax = plt.subplots(figsize=(8.5, 8.5))
 
-# Keep organized subset of sites surrounding and serving the corridors
-sites_to_keep = [2, 5, 6, 7, 8, 10, 12, 13, 14, 16]
+# Only the sites whose sectors serve the UAV corridors
+sites_to_keep = [2, 12, 13, 16]
 site_coords = [SITES[i-1] for i in sites_to_keep]
 site_x = [pt[0] for pt in site_coords]
 site_y = [pt[1] for pt in site_coords]
@@ -224,7 +224,6 @@ ax.set_ylim(-700, 1100)
 ax.set_aspect("equal")
 ax.set_xlabel("x (m)", fontsize=11)
 ax.set_ylabel("y (m)", fontsize=11)
-ax.set_title("Simulated Network Deployment: Active BS Sites & UAV Corridors", fontsize=12)
 ax.grid(alpha=0.3)
 ax.legend(loc="upper right", fontsize=10, framealpha=0.95)
 fig.tight_layout()
@@ -510,25 +509,24 @@ c2_uav_def = rates_c2["scarcity"]["UAV"] + rates_c2["relative_abundance"]["UAV"]
 
 if c1_gue_def:
     x, y = empirical_cdf(c1_gue_def)
-    ax.plot(np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.5,
+    ax.plot(np.asarray(x), y, linestyle="-", color=c1_color, linewidth=2.5,
             label=r"Corridor 1 GUEs ($N_b < F_b$)")
 if c1_uav_def:
     x, y = empirical_cdf(c1_uav_def)
-    ax.plot(np.asarray(x), y, linestyle="-", color=c1_color, linewidth=2.5,
+    ax.plot(np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.5,
             label=r"Corridor 1 UAVs ($R_{min}^{u,1} = 20$ Mbps, $50\%$ claim $\approx 10$ Mbps)")
 
 if c2_gue_def:
     x, y = empirical_cdf(c2_gue_def)
-    ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
+    ax.plot(np.asarray(x), y, linestyle="-", color=c2_color, linewidth=2.5,
             label=r"Corridor 2 GUEs ($N_b < F_b$)")
 if c2_uav_def:
     x, y = empirical_cdf(c2_uav_def)
-    ax.plot(np.asarray(x), y, linestyle="-", color=c2_color, linewidth=2.5,
+    ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
             label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps, $50\%$ claim $\approx 17.5$ Mbps)")
 
 ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=13)
 ax.set_ylabel("CDF", fontsize=13)
-ax.set_title(r"Downlink Throughput CDF under Deficit Regime ($N_b < F_b$) for Both Corridors", fontsize=13, pad=12)
 ax.tick_params(axis='both', which='major', labelsize=12)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
@@ -572,12 +570,12 @@ fig, ax = plt.subplots(figsize=(10.5, 5.2))
 ax.bar(xidx_5 - width_5, claims_5, width_5, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
 ax.bar(xidx_5, alloc_5, width_5, label=r"Allocated PRBs $n_e$", color="coral", edgecolor="black")
 ax.bar(xidx_5 + width_5, equal_split_5, width_5, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
-ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max UAV PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_5)
 ax.set_xticklabels(user_labels_5, fontsize=10)
-# No title, changed x-axis title
-ax.set_xlabel("Users Associated with Serving Base Station BS 38 (6 Ground Users + 4 UAVs)", fontsize=11)
+# No title; label users by the serving site (BS 38 is at Site 13)
+ax.set_xlabel("Users Associated with Serving Site 13 (6 Ground Users + 4 UAVs)", fontsize=11)
 ax.set_ylabel("PRBs", fontsize=11)
 ax.set_ylim(0, max(claims_5) * 1.25)
 ax.legend(fontsize=9.5, loc="upper right")
@@ -620,11 +618,11 @@ fig, ax = plt.subplots(figsize=(10.5, 5.2))
 ax.bar(xidx_5 - width_5, claims_5, width_5, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
 ax.bar(xidx_5, alloc_wf, width_5, label=r"Allocated PRBs $n_e$ (Water-filling)", color="coral", edgecolor="black")
 ax.bar(xidx_5 + width_5, equal_split_wf, width_5, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
-ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
+ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max UAV PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_5)
 ax.set_xticklabels(user_labels_5, fontsize=10)
-ax.set_xlabel("Users Associated with Serving Base Station BS 38 (6 Ground Users + 4 UAVs)", fontsize=11)
+ax.set_xlabel("Users Associated with Serving Site 13 (6 Ground Users + 4 UAVs)", fontsize=11)
 ax.set_ylabel("PRBs", fontsize=11)
 ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.18)
 ax.legend(fontsize=9.5, loc="upper right")
@@ -840,7 +838,7 @@ ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
          color=bar_colors, alpha=0.92, edgecolor="#2b2b2b", linewidth=0.7)
 
 bs_to_site = {3: 2, 34: 12, 38: 13, 47: 16}
-y_site_labels = [f"Site {bs_to_site.get(b, b)} (BS {b})" for b in all_serving_bs]
+y_site_labels = [f"Site {bs_to_site.get(b, b)}" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
 ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8.5)
