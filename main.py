@@ -174,8 +174,8 @@ refresh_state(umac, model)
 # ---- Fig 1: deployment (Active BS Sites & 2 UAV Corridors) ------------
 fig, ax = plt.subplots(figsize=(8.5, 8.5))
 
-# Only the sites whose sectors serve the UAV corridors
-sites_to_keep = [2, 12, 13, 16]
+# Corridor-serving sites plus nearby sites that fill the layout around the corridors
+sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
 site_coords = [SITES[i-1] for i in sites_to_keep]
 site_x = [pt[0] for pt in site_coords]
 site_y = [pt[1] for pt in site_coords]
@@ -195,6 +195,9 @@ for site_id in sites_to_keep:
     elif site_id == 13:
         offset_x, offset_y = 0, -35
         va = "top"
+    elif site_id == 5:
+        offset_x, offset_y = -35, 10
+        ha = "right"
     ax.text(sx + offset_x, sy + offset_y, f"Site {site_id}", fontsize=10,
             ha=ha, va=va, color="black", zorder=4)
 
