@@ -519,7 +519,7 @@ if c1_gue_def:
 if c1_uav_def:
     x, y = empirical_cdf(c1_uav_def)
     ax.plot(np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.5,
-            label=r"Corridor 1 UAVs ($R_{min}^{u,1} = 20$ Mbps, $50\%$ claim $\approx 10$ Mbps)")
+            label=r"Corridor 1 UAVs ($R_{min}^{u,1} = 20$ Mbps)")
 
 if c2_gue_def:
     x, y = empirical_cdf(c2_gue_def)
@@ -528,7 +528,7 @@ if c2_gue_def:
 if c2_uav_def:
     x, y = empirical_cdf(c2_uav_def)
     ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
-            label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps, $50\%$ claim $\approx 17.5$ Mbps)")
+            label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps)")
 
 ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=13)
 ax.set_ylabel("CDF", fontsize=13)
