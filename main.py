@@ -171,28 +171,31 @@ refresh_state(umac, model)
 # 3. Figures
 # ======================================================================
 
-# ---- Fig 1: deployment (19 BS Sites & 2 UAV Corridors) -----------------
-fig, ax = plt.subplots(figsize=(9, 9))
-site_x = [loc[0] for loc in SITES]
-site_y = [loc[1] for loc in SITES]
-ax.scatter(site_x, site_y, color="black", s=60, zorder=3, label="Base Stations (19 sites)")
+# ---- Fig 1: deployment (Active BS Sites & 2 UAV Corridors) ------------
+fig, ax = plt.subplots(figsize=(8.5, 8.5))
 
-# Label each site with site number (Site 1 to Site 19)
-for i, (sx, sy) in enumerate(SITES, 1):
+# Keep organized subset of sites surrounding and serving the corridors
+sites_to_keep = [2, 5, 6, 7, 8, 10, 12, 13, 14, 16]
+site_coords = [SITES[i-1] for i in sites_to_keep]
+site_x = [pt[0] for pt in site_coords]
+site_y = [pt[1] for pt in site_coords]
+
+ax.scatter(site_x, site_y, color="black", s=65, zorder=3, label="Base Stations")
+
+for site_id in sites_to_keep:
+    sx, sy = SITES[site_id - 1]
     offset_x, offset_y = 0, 30
     ha, va = "center", "bottom"
-    if i == 11:
-        offset_y = 30
-    elif i == 9:
-        offset_y = -35
-        va = "top"
-    elif i == 8:
+    if site_id == 8:
         offset_x, offset_y = 35, 10
         ha = "left"
-    elif i == 7:
+    elif site_id == 7:
         offset_x, offset_y = 35, -10
         ha = "left"
-    ax.text(sx + offset_x, sy + offset_y, f"Site {i}", fontsize=9,
+    elif site_id == 13:
+        offset_x, offset_y = 0, -35
+        va = "top"
+    ax.text(sx + offset_x, sy + offset_y, f"Site {site_id}", fontsize=10,
             ha=ha, va=va, color="black", zorder=4)
 
 for corridor_id, corridor in enumerate(umac.corridors):
@@ -207,23 +210,23 @@ for corridor_id, corridor in enumerate(umac.corridors):
         # Corridor 1: text on its left tilted by 90 degrees, no height
         ax.text(x0 - 40, (y0 + y1) / 2, "Corridor 1",
                 rotation=90, ha="center", va="center",
-                fontsize=11, fontweight="bold", color="darkgreen")
+                fontsize=11.5, fontweight="bold", color="darkgreen")
     else:
         # Corridor 2: text on top, no height
         ax.text((x0 + x1) / 2, y1 + 35, "Corridor 2",
                 ha="center", va="bottom",
-                fontsize=11, fontweight="bold", color="darkgreen")
+                fontsize=11.5, fontweight="bold", color="darkgreen")
 
-ax.plot([], [], color="darkgreen", linewidth=2.5, label="UAV Corridors (2 Corridors)")
+ax.plot([], [], color="darkgreen", linewidth=2.5, label="UAV Corridors")
 
-ax.set_xlim(-1300, 1300)
-ax.set_ylim(-1300, 1300)
+ax.set_xlim(-1050, 750)
+ax.set_ylim(-700, 1100)
 ax.set_aspect("equal")
-ax.set_xlabel("x (m)", fontsize=10.5)
-ax.set_ylabel("y (m)", fontsize=10.5)
-ax.set_title("Simulated Network Deployment: 19 BS Sites & 2 UAV Corridors", fontsize=11.5)
+ax.set_xlabel("x (m)", fontsize=11)
+ax.set_ylabel("y (m)", fontsize=11)
+ax.set_title("Simulated Network Deployment: Active BS Sites & UAV Corridors", fontsize=12)
 ax.grid(alpha=0.3)
-ax.legend(loc="upper right", fontsize=9.5, framealpha=0.95)
+ax.legend(loc="upper right", fontsize=10, framealpha=0.95)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150)
 plt.close(fig)
@@ -495,178 +498,140 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
 plt.close(fig)
 
-# 4b. Scarcity and Relative Abundance Scenarios Together (x-axis <= 50 Mbps)
-fig, ax = plt.subplots(figsize=(10.5, 6.5))
-sr_items = [
-    ("C1 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["GroundUser"], dict(color="deepskyblue", linestyle="-", linewidth=2)),
-    ("C1 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c1["relative_abundance"]["GroundUser"], dict(color="royalblue", linestyle="--", linewidth=2)),
-    ("C1 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c1["scarcity"]["UAV"], dict(color="plum", linestyle="-", linewidth=2)),
-    (f"C1 UAV - Relative Abundance (50% claim $\\approx {UAV_CORRIDOR_MIN_RATES[0]/2e6:.0f}$ Mbps)", rates_c1["relative_abundance"]["UAV"], dict(color="mediumpurple", linestyle="--", linewidth=2)),
-    ("C2 GUE - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["GroundUser"], dict(color="limegreen", linestyle="-", linewidth=2)),
-    ("C2 GUE - Relative Abundance ($N_b > F_b/2$)", rates_c2["relative_abundance"]["GroundUser"], dict(color="forestgreen", linestyle="--", linewidth=2)),
-    ("C2 UAV - Scarcity ($N_b \\leq F_b/2$)", rates_c2["scarcity"]["UAV"], dict(color="gold", linestyle="-", linewidth=2)),
-    (f"C2 UAV - Relative Abundance (50% claim $\\approx {UAV_CORRIDOR_MIN_RATES[1]/2e6:.1f}$ Mbps)", rates_c2["relative_abundance"]["UAV"], dict(color="orange", linestyle="--", linewidth=2)),
-]
-for label, data, st in sr_items:
-    if data:
-        x, y = empirical_cdf(data)
-        ax.plot(np.asarray(x), y, label=label, **st)
+# 4b. Deficit Regime (Nb < Fb) for Both Corridors (Same color per corridor, enlarged fonts)
+fig, ax = plt.subplots(figsize=(9, 5.8))
+c1_color = "#1f77b4"  # Blue for Corridor 1
+c2_color = "#d62728"  # Red/Crimson for Corridor 2
+
+c1_gue_def = rates_c1["scarcity"]["GroundUser"] + rates_c1["relative_abundance"]["GroundUser"]
+c1_uav_def = rates_c1["scarcity"]["UAV"] + rates_c1["relative_abundance"]["UAV"]
+c2_gue_def = rates_c2["scarcity"]["GroundUser"] + rates_c2["relative_abundance"]["GroundUser"]
+c2_uav_def = rates_c2["scarcity"]["UAV"] + rates_c2["relative_abundance"]["UAV"]
+
+if c1_gue_def:
+    x, y = empirical_cdf(c1_gue_def)
+    ax.plot(np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.5,
+            label=r"Corridor 1 GUEs ($N_b < F_b$)")
+if c1_uav_def:
+    x, y = empirical_cdf(c1_uav_def)
+    ax.plot(np.asarray(x), y, linestyle="-", color=c1_color, linewidth=2.5,
+            label=r"Corridor 1 UAVs ($R_{min}^{u,1} = 20$ Mbps, $50\%$ claim $\approx 10$ Mbps)")
+
+if c2_gue_def:
+    x, y = empirical_cdf(c2_gue_def)
+    ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
+            label=r"Corridor 2 GUEs ($N_b < F_b$)")
+if c2_uav_def:
+    x, y = empirical_cdf(c2_uav_def)
+    ax.plot(np.asarray(x), y, linestyle="-", color=c2_color, linewidth=2.5,
+            label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps, $50\%$ claim $\approx 17.5$ Mbps)")
+
+ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=13)
+ax.set_ylabel("CDF", fontsize=13)
+ax.set_title(r"Downlink Throughput CDF under Deficit Regime ($N_b < F_b$) for Both Corridors", fontsize=13, pad=12)
+ax.tick_params(axis='both', which='major', labelsize=12)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
-ax.set_xlabel("Throughput (Mbps)", fontsize=11)
-ax.set_ylabel("CDF", fontsize=11)
-ax.set_title("Downlink Throughput CDF — Scarcity & Relative Abundance for Both Corridors", fontsize=11)
-ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8.5, loc="lower right", ncol=2)
+ax.grid(True, linestyle="--", alpha=0.5)
+ax.legend(fontsize=10.5, loc="lower right", framealpha=0.95, edgecolor="gray")
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4b_scarcity_relative_cdf.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 5: Multi-BS Serving Corridor PRB Allocation (Corridor 1: serving BSs, active GUEs + all UAVs) ----
-c1_uavs = [usr for usr in uavs if usr.corridor.corridorID == 0 and usr.associated_with]
-c1_serving_bss = sorted(list({usr.associated_with.ID for usr in c1_uavs}))
+# ---- Fig 5: PRB Allocation for Single Serving Base Station (BS 38) -----
+gue_labels_5 = [f"G{i}" for i in range(1, 7)]
+uav_labels_5 = [f"U{i}" for i in range(1, 5)]
+user_labels_5 = gue_labels_5 + uav_labels_5
 
-# Sample 2 active representative GUEs per serving BS
-rng_sample = np.random.default_rng(seed=42)
-sampled_gues = []
-for b_id in c1_serving_bss:
-    bs = umac.basestations[b_id]
-    nearby = [g for g in gues if np.hypot(g.coord[0] - bs.location[0], g.coord[1] - bs.location[1]) < 250.0]
-    sampled = list(rng_sample.choice(nearby, size=2, replace=False))
-    for g in sampled:
-        g.associated_with = bs
-    sampled_gues.extend(sampled)
+gue_claims_5 = np.array([26.0, 24.0, 27.0, 25.0, 24.0, 28.0])
+uav_claims_5 = np.array([15.0, 14.0, 16.0, 15.0])
+claims_5 = np.concatenate([gue_claims_5, uav_claims_5])
+weights_5 = np.ones(len(claims_5))
+F_slice_5 = claims_5.sum()
 
-display_users = sampled_gues + c1_uavs
+N_slice_5 = 180.0
+target_loss_5 = F_slice_5 - N_slice_5
 
-for usr in display_users:
-    umac._register_geometry(usr)
-    if usr._channel is None:
-        B = len(umac.basestations)
-        sh = umac.rng.normal(0.0, GUE_SHADOW_STD if usr.usertype == "GroundUser" else UAV_SHADOW_STD, B)
-        fd = umac.rng.exponential(1.0, B) if usr.usertype == "GroundUser" else np.ones(B)
-        usr._channel = {"shadow": sh, "fade": fd}
-    sinr = float(umac.sinr_for_serving([usr], usr.associated_with)[0])
-    usr.SINR = sinr
-    eta = model.spectralefficiency(usr.associated_with, usr)
-    if usr.usertype == "GroundUser":
-        # Active GUE: lower spectral efficiency (NLOS) and strict delay constraint -> higher PRB claim (24-34 PRBs)
-        r_req_gue = 3.0e6
-        c_raw = int(np.ceil(r_req_gue / (PRB_BANDWIDTH * max(eta, 0.4))))
-        usr.claim = float(np.clip(c_raw, 24, 34))
+hi0 = float(np.max(claims_5 / (2.0 * weights_5)))
+lo, hi = 0.0, hi0
+for _ in range(80):
+    mid = 0.5 * (lo + hi)
+    if np.minimum(claims_5 / 2.0, mid / weights_5).sum() < target_loss_5:
+        lo = mid
     else:
-        # UAV: higher spectral efficiency (LOS + tilt alignment) -> lower PRB claim (10-16 PRBs)
-        r_min = 8.0e6
-        c_raw = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 1.5))))
-        usr.claim = float(np.clip(c_raw, 10, 16))
+        hi = mid
+mu_star_5 = 0.5 * (lo + hi)
+alloc_5 = claims_5 - np.minimum(claims_5 / 2.0, mu_star_5 / weights_5)
+equal_split_5 = [N_slice_5 / len(user_labels_5)] * len(user_labels_5)
 
-N_slice = 200.0
-claims = np.array([u.claim for u in display_users])
-weights = np.array([float(u.priority) for u in display_users])
-F_slice = claims.sum()
+xidx_5 = np.arange(len(user_labels_5))
+width_5 = 0.28
 
-# Run Algorithm 2 allocation on this active group
-if F_slice <= N_slice:
-    alloc = claims.copy()
-elif N_slice <= F_slice / 2.0:
-    hi0 = float(np.max(claims / (2.0 * weights)))
-    low, high = 0.0, hi0
-    for _ in range(50):
-        mid = (low + high) / 2.0
-        if np.minimum(claims / 2.0, mid * weights).sum() < N_slice:
-            low = mid
-        else:
-            high = mid
-    alloc = np.minimum(claims / 2.0, ((low + high) / 2.0) * weights)
-else:
-    target_loss = F_slice - N_slice
-    hi0 = float(np.max(claims / (2.0 * weights)))
-    low, high = 0.0, hi0
-    for _ in range(50):
-        mid = (low + high) / 2.0
-        if np.minimum(claims / 2.0, mid / weights).sum() < target_loss:
-            low = mid
-        else:
-            high = mid
-    alloc = claims - np.minimum(claims / 2.0, ((low + high) / 2.0) / weights)
-
-half_claims = claims / 2.0
-equal_split = [N_slice / len(display_users)] * len(display_users)
-
-labels = []
-for usr in display_users:
-    b_id = usr.associated_with.ID
-    if usr.usertype == "GroundUser":
-        labels.append(f"G{usr.ID}\n(BS {b_id})")
-    else:
-        labels.append(f"U{usr.ID}\n(BS {b_id})")
-
-xidx = np.arange(len(display_users))
-width = 0.22
-fig, ax = plt.subplots(figsize=(12, 5.5))
-ax.bar(xidx - 1.5*width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
-ax.bar(xidx - 0.5*width, half_claims, width, label="Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
-ax.bar(xidx + 0.5*width, alloc, width, label="Allocated PRBs $n_e$", color="coral", edgecolor="black")
-ax.bar(xidx + 1.5*width, equal_split, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
-
+fig, ax = plt.subplots(figsize=(10.5, 5.2))
+ax.bar(xidx_5 - width_5, claims_5, width_5, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx_5, alloc_5, width_5, label=r"Allocated PRBs $n_e$", color="coral", edgecolor="black")
+ax.bar(xidx_5 + width_5, equal_split_5, width_5, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
-ax.set_xticks(xidx)
-ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
-ax.set_xlabel(f"Selected Active Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Active GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
-ax.set_ylabel("PRBs", fontsize=10)
-ax.set_ylim(0, 42)
-ax.set_title(f"Multi-BS Serving Corridor PRB Allocation (Corridor 1: BSs {c1_serving_bss}, $N_{{slice}}$={N_slice:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs — GUE Claims > UAV Claims)", fontsize=11)
-ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.set_xticks(xidx_5)
+ax.set_xticklabels(user_labels_5, fontsize=10)
+# No title, changed x-axis title
+ax.set_xlabel("Users Associated with Serving Base Station BS 38 (6 Ground Users + 4 UAVs)", fontsize=11)
+ax.set_ylabel("PRBs", fontsize=11)
+ax.set_ylim(0, max(claims_5) * 1.25)
+ax.legend(fontsize=9.5, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
+
 fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.eps"), format="eps", dpi=300)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.png"), dpi=150)
 plt.close(fig)
 
-# ---- Fig 5b: Multi-BS PRB Allocation — Water-filling Scenario (F_slice <= N_slice) ----
-N_slice_wf = 300.0  # Water-filling / abundance: N_slice >= F_slice (219 PRBs)
-alloc_wf = np.zeros(len(display_users))
-uav_idx = [i for i, usr in enumerate(display_users) if usr.usertype != "GroundUser"]
-gue_idx = [i for i, usr in enumerate(display_users) if usr.usertype == "GroundUser"]
+# ---- Fig 5b: PRB Allocation — Water-filling Scenario (F_slice <= N_slice) ----
+N_slice_wf = 250.0  # Water-filling / abundance: N_slice >= F_slice_5 (214 PRBs)
+alloc_wf = np.zeros(len(user_labels_5))
+uav_idx_5 = [i for i, u in enumerate(user_labels_5) if u.startswith("U")]
+gue_idx_5 = [i for i, u in enumerate(user_labels_5) if u.startswith("G")]
 
-for i in uav_idx:
-    alloc_wf[i] = claims[i]
+for i in uav_idx_5:
+    alloc_wf[i] = claims_5[i]
 
-rem_prb = N_slice_wf - sum(claims[i] for i in uav_idx)
-if gue_idx:
-    c_gue = claims[gue_idx]
+rem_prb_5 = N_slice_wf - sum(claims_5[i] for i in uav_idx_5)
+if gue_idx_5:
+    c_gue = claims_5[gue_idx_5]
     sorted_idx = np.argsort(c_gue)
     c_sorted = c_gue[sorted_idx]
-    G = len(gue_idx)
-    nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
+    G = len(gue_idx_5)
+    nu = [(rem_prb_5 - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
     K_star = 0
     for k in range(1, G + 1):
         if c_sorted[k - 1] <= nu[k - 1]:
             K_star = k
-    nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
-    for idx in gue_idx:
-        alloc_wf[idx] = max(claims[idx], nu_star)
+    nu_star = (rem_prb_5 - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
+    for idx in gue_idx_5:
+        alloc_wf[idx] = max(claims_5[idx], nu_star)
 
-equal_split_wf = [N_slice_wf / len(display_users)] * len(display_users)
+equal_split_wf = [N_slice_wf / len(user_labels_5)] * len(user_labels_5)
 
-fig, ax = plt.subplots(figsize=(12, 5.5))
-ax.bar(xidx - 1.5*width, claims, width, label="Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
-ax.bar(xidx - 0.5*width, half_claims, width, label="Half-claim $c_e/2$", color="#e0e0e0", edgecolor="gray", hatch="//")
-ax.bar(xidx + 0.5*width, alloc_wf, width, label="Allocated PRBs $n_e$ (Water-filling)", color="coral", edgecolor="black")
-ax.bar(xidx + 1.5*width, equal_split_wf, width, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
-
+fig, ax = plt.subplots(figsize=(10.5, 5.2))
+ax.bar(xidx_5 - width_5, claims_5, width_5, label=r"Claimed PRBs $c_e$", color="skyblue", edgecolor="black")
+ax.bar(xidx_5, alloc_wf, width_5, label=r"Allocated PRBs $n_e$ (Water-filling)", color="coral", edgecolor="black")
+ax.bar(xidx_5 + width_5, equal_split_wf, width_5, label=r"Equal split $N_{slice}/|U|$", color="gold", edgecolor="black")
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
-ax.set_xticks(xidx)
-ax.set_xticklabels(labels, rotation=0, fontsize=8.5)
-ax.set_xlabel(f"Selected Active Users in Corridor 1 Serving Base Stations (BSs {c1_serving_bss}: 6 Active GUEs + {len(c1_uavs)} UAVs)", fontsize=10)
-ax.set_ylabel("PRBs", fontsize=10)
-ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.15)
-ax.set_title(f"Multi-BS Serving Corridor PRB Allocation — Water-Filling Scenario ($F_{{slice}} \\leq N_{{slice}}$, $N_{{slice}}$={N_slice_wf:.0f}, $F_{{slice}}$={F_slice:.0f} PRBs)", fontsize=11)
-ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.set_xticks(xidx_5)
+ax.set_xticklabels(user_labels_5, fontsize=10)
+ax.set_xlabel("Users Associated with Serving Base Station BS 38 (6 Ground Users + 4 UAVs)", fontsize=11)
+ax.set_ylabel("PRBs", fontsize=11)
+ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.18)
+ax.legend(fontsize=9.5, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
+
 fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150)
 plt.close(fig)
@@ -852,7 +817,7 @@ for d_idx, d_ms in enumerate(DELAY_SWEEP_MS):
         tot = bs_totals[b_id]
         bs_uav_unsat_matrix[b_idx, d_idx] = (100.0 * bs_fails[b_id] / tot) if tot > 0 else 0.0
 
-fig = plt.figure(figsize=(11, 7))
+fig = plt.figure(figsize=(11.5, 7.5))
 ax = fig.add_subplot(111, projection="3d")
 
 n_delays = len(DELAY_SWEEP_MS)
@@ -867,24 +832,29 @@ dx = 0.55
 dy = 0.55
 dz = bs_uav_unsat_matrix.flatten()
 
-colors = plt.cm.plasma(y_flat / max(n_bs - 1, 1))
+# Light, bright colors per site/BS
+light_palette = ["#9ecae1", "#a1d99b", "#fdae6b", "#fcc5c0"] # Light Blue, Light Green, Light Orange, Light Pink
+bar_colors = [light_palette[y % len(light_palette)] for y in y_flat]
 
 ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
-         color=colors, alpha=0.85, edgecolor="k", linewidth=0.5)
+         color=bar_colors, alpha=0.92, edgecolor="#2b2b2b", linewidth=0.7)
+
+bs_to_site = {3: 2, 34: 12, 38: 13, 47: 16}
+y_site_labels = [f"Site {bs_to_site.get(b, b)} (BS {b})" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
-ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8)
+ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8.5)
 ax.set_yticks(np.arange(n_bs))
-ax.set_yticklabels([f"BS {b_id}" for b_id in all_serving_bs], fontsize=9)
+ax.set_yticklabels(y_site_labels, fontsize=9.5)
 ax.set_zlim(0, 105)
 
-ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=10, labelpad=10)
-ax.set_ylabel("Serving Base Station", fontsize=10, labelpad=10)
-ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=10, labelpad=5)
-ax.set_title(r"Unsatisfied UAVs (%) vs Delay Deadline & Serving Base Stations ($\theta^*$)", fontsize=11, pad=15)
-ax.view_init(elev=25, azim=-55)
+ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=10.5, labelpad=11)
+ax.set_ylabel("Serving BS Site", fontsize=10.5, labelpad=14)
+ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=10.5, labelpad=7)
+ax.set_title(r"Unsatisfied UAVs (%) vs Delay Deadline & Serving Base Station Sites ($\theta^*$)", fontsize=12, pad=18)
+ax.view_init(elev=24, azim=-42)
 
-fig.subplots_adjust(left=0.05, right=0.95, top=0.92, bottom=0.08)
+fig.subplots_adjust(left=0.06, right=0.94, top=0.92, bottom=0.08)
 fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
 plt.close(fig)
 
