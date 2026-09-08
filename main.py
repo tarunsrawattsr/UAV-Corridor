@@ -499,6 +499,7 @@ ax.set_title("Downlink Throughput CDF — Water-filling Scenario ($F_b \\leq N_b
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=9.5, loc="lower right")
 fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
 plt.close(fig)
