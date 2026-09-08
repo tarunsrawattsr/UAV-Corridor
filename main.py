@@ -174,8 +174,10 @@ refresh_state(umac, model)
 # ---- Fig 1: deployment (Active BS Sites & 2 UAV Corridors) ------------
 fig, ax = plt.subplots(figsize=(8.5, 8.5))
 
-# Corridor-serving sites plus nearby sites that fill the layout around the corridors
+# Corridor-serving sites plus nearby sites; labeled consecutively Site 1..N
+# (original 1-based hexagonal IDs, left-to-right on the grid)
 sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
+site_display_id = {orig: i for i, orig in enumerate(sites_to_keep, 1)}
 site_coords = [SITES[i-1] for i in sites_to_keep]
 site_x = [pt[0] for pt in site_coords]
 site_y = [pt[1] for pt in site_coords]
@@ -198,7 +200,7 @@ for site_id in sites_to_keep:
     elif site_id == 5:
         offset_x, offset_y = -35, 10
         ha = "right"
-    ax.text(sx + offset_x, sy + offset_y, f"Site {site_id}", fontsize=10,
+    ax.text(sx + offset_x, sy + offset_y, f"Site {site_display_id[site_id]}", fontsize=10,
             ha=ha, va=va, color="black", zorder=4)
 
 for corridor_id, corridor in enumerate(umac.corridors):
@@ -577,8 +579,8 @@ ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max
 
 ax.set_xticks(xidx_5)
 ax.set_xticklabels(user_labels_5, fontsize=10)
-# No title; label users by the serving site (BS 38 is at Site 13)
-ax.set_xlabel("Users Associated with Serving Site 13 (6 Ground Users + 4 UAVs)", fontsize=11)
+# No title; label users by the serving site (BS 38 is original Site 13 → display Site 6)
+ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=11)
 ax.set_ylabel("PRBs", fontsize=11)
 ax.set_ylim(0, max(claims_5) * 1.25)
 ax.legend(fontsize=9.5, loc="upper right")
@@ -625,7 +627,7 @@ ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max
 
 ax.set_xticks(xidx_5)
 ax.set_xticklabels(user_labels_5, fontsize=10)
-ax.set_xlabel("Users Associated with Serving Site 13 (6 Ground Users + 4 UAVs)", fontsize=11)
+ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=11)
 ax.set_ylabel("PRBs", fontsize=11)
 ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.18)
 ax.legend(fontsize=9.5, loc="upper right")
@@ -840,8 +842,8 @@ bar_colors = [light_palette[y % len(light_palette)] for y in y_flat]
 ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
          color=bar_colors, alpha=0.92, edgecolor="#2b2b2b", linewidth=0.7)
 
-bs_to_site = {3: 2, 34: 12, 38: 13, 47: 16}
-y_site_labels = [f"Site {bs_to_site.get(b, b)}" for b in all_serving_bs]
+bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
+y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
 ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8.5)
