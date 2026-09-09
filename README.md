@@ -30,6 +30,7 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 | `fig3_tilts.png` | **Optimized Antennas Tilts ($\theta^*$)**: Color-coded site map of vertical tilt angles (corridor sectors uptilted up to $+12^\circ$, outer sectors downtilted down to $-16^\circ$). |
 | `fig4_throughput_cdf.png` | **Multi-BS Serving Corridors Throughput CDF**: Monte-Carlo CDF (1,000 realizations) considering all serving BSs pooled ($N_b = \sum N_b, F_b = \sum c_i$) for Corridor 1 and Corridor 2 separately; x-axis capped at 100 Mbps. |
 | `fig4_water_filling_all_cells_cdf.png` | **Water-filling CDF, all cells**: Per-cell water-filling over the full 57-cell network (ground-serving and corridor-serving GUEs, plus corridor UAVs). |
+| `fig4_water_filling_site6_claims_cdf.png` | **Water-filling CDF from fig5 claims**: Empirical CDF of the 6 GUEs + 4 UAVs on serving Site 6 using the same hardcoded claims and water-filling allocation as `fig5_waterfall_prb_allocation`. |
 | `fig5_prb_allocation.png` | **Per-cell PRB Allocation**: Claims vs. allocated vs. equal split on a representative cell. |
 | `fig6_baseline_vs_optimized.png` | **Macro KPIs**: Baseline ($\theta = 0^\circ$) vs. Proposed Algorithm ($\theta^*$). |
 | `fig7_uav_unsatisfied_vs_delay.png` | **3D Bar Plot**: % Unsatisfied UAVs across delay deadlines ($D_{\text{cell}} \in [5, 200]\text{ ms}$) on the X-axis, serving sites on the Y-axis, and % unsatisfied on the Z-axis. |

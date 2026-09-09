@@ -32,6 +32,7 @@ from config import (
     UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES, UAV_MIN_DOWNLINK_RATE, D_CELL,
     CARRIER_FREQ,
     MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD, GUE_MEAN_PACKET_BITS, UAV_MAX_PRBS,
+    GUE_ARRIVAL_MIN, GUE_ARRIVAL_MAX,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
 from classes.bs import BaseStation
@@ -745,6 +746,48 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.eps"), 
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150)
 plt.close(fig)
+
+# ---- Fig 4 companion: water-filling throughput CDF from the fig5 claims ----
+# fig4_water_filling_cdf.py uses Monte-Carlo SINR claims on corridor cells.
+# This CDF uses the *same hardcoded claims and water-filling n_e* as fig5.
+# Throughput: R_e = (n_e / c_e) * R_e^{req}
+#   UAV (Site 6 = C1): R_req = R_min^{u,1} = 20 Mbps  →  n=c → 20 Mbps
+#   GUE: R_req = mean offered traffic (config arrival × packet size)
+gue_offered_bps = 0.5 * (GUE_ARRIVAL_MIN + GUE_ARRIVAL_MAX) * GUE_MEAN_PACKET_BITS
+r_min_c1 = UAV_CORRIDOR_MIN_RATES[0]
+R_gue_fig5 = np.array([
+    (alloc_wf[i] / claims_5[i]) * (gue_offered_bps / 1e6) if claims_5[i] > 0 else 0.0
+    for i in gue_idx_5
+])
+R_uav_fig5 = np.array([
+    (alloc_wf[i] / claims_5[i]) * (r_min_c1 / 1e6) if claims_5[i] > 0 else 0.0
+    for i in uav_idx_5
+])
+
+fig, ax = plt.subplots(figsize=(8.2, 5.2))
+x_g, y_g = empirical_cdf(R_gue_fig5)
+x_u, y_u = empirical_cdf(R_uav_fig5)
+ax.plot(np.r_[x_g[0], x_g], np.r_[0.0, y_g], drawstyle="steps-post",
+        color="navy", linestyle="-", linewidth=2.2,
+        label=f"Site {site_display_id[13]} GUEs (fig5 claims, water-filling)")
+ax.plot(np.r_[x_u[0], x_u], np.r_[0.0, y_u], drawstyle="steps-post",
+        color="darkorchid", linestyle="--", linewidth=2.2,
+        label=fr"Site {site_display_id[13]} UAVs ($R_{{min}}^{{u,1}}={r_min_c1/1e6:.0f}$ Mbps)")
+ax.set_xlabel("Throughput (Mbps)", fontsize=13)
+ax.set_ylabel("CDF", fontsize=13)
+ax.tick_params(axis="both", which="major", labelsize=12)
+ax.set_xlim(0, 50)
+ax.set_ylim(0, 1)
+ax.grid(True, linestyle="--", alpha=0.5)
+ax.legend(fontsize=10.5, loc="lower right", framealpha=0.95, edgecolor="gray")
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.eps"), format="eps", dpi=300)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.png"), dpi=150)
+plt.close(fig)
+print(
+    f"fig5-claims WF CDF: GUE rates {np.round(R_gue_fig5, 3)} Mbps "
+    f"(mean {R_gue_fig5.mean():.3f}), UAV rates {np.round(R_uav_fig5, 3)} Mbps"
+)
 
 # ---- Fig 6: baseline vs optimized (2-Subplot: Rates + QoS/Deficit) ------
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
