@@ -25,7 +25,7 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 
 | File | Content |
 |---|---|
-| `fig1_system_model.png` | **Network Topology**: All 19 sites; corridor-serving sites colored as in the fig4 water-filling CDF (navy = Corridor 1, forest green = Corridor 2, split marker = both). Nearby sites labeled Site 1–7. |
+| `fig1_system_model.png` | **Network Topology**: All 19 sites; corridor-serving sites colored as the fig4 water-filling UAV curves (dark orchid = Corridor 1, dark orange = Corridor 2, split marker = both). Nearby sites labeled Site 1–7. |
 | `fig2_convergence.png` | **Algorithm 3 Convergence**: Evolution of tilt change ($\Delta \theta$), user association switches, and PRB changes across outer iterations. |
 | `fig3_tilts.png` | **Optimized Antennas Tilts ($\theta^*$)**: Color-coded site map of vertical tilt angles (corridor sectors uptilted up to $+12^\circ$, outer sectors downtilted down to $-16^\circ$). |
 | `fig4_throughput_cdf.png` | **Multi-BS Serving Corridors Throughput CDF**: Monte-Carlo CDF (1,000 realizations) considering all serving BSs pooled ($N_b = \sum N_b, F_b = \sum c_i$) for Corridor 1 and Corridor 2 separately; x-axis capped at 100 Mbps. |

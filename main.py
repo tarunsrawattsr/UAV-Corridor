@@ -64,9 +64,9 @@ plt.rcParams.update({
     "legend.title_fontsize": FS_LEGEND,
 })
 
-# Corridor identity colors from fig4_water_filling_cdf (GUE solid lines)
-C1_COLOR = "navy"
-C2_COLOR = "forestgreen"
+# Corridor identity colors from fig4_water_filling_cdf (UAV curves)
+C1_COLOR = "darkorchid"
+C2_COLOR = "darkorange"
 C_BOTH = tuple(0.5 * (np.array(to_rgb(C1_COLOR)) + np.array(to_rgb(C2_COLOR))))
 
 
