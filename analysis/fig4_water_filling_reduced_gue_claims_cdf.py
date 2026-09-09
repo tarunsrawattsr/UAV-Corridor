@@ -1,17 +1,16 @@
-"""Water-filling CDF with fewer GUEs and increased GUE claims.
+"""Optimized serving-corridor throughput CDF.
 
-The reference Algorithm 3 simulation is run once at the reference Corridor-1
-height of 150 m.  Each serving BS contributes 10 retained GUEs.  Corridor-2
-claims remain copied from the previous JSON report.  For Corridor 1, a
-bounded-claim scenario is used: five retained GUEs receive 15 PRBs, the other
-25 receive 5 PRBs.  C1 UAV requests are capped at 15 PRBs and C2 UAV
-requests are capped at 25 PRBs; the C1 cap also keeps the combined C1 GUE and
-UAV claim at most 275 PRBs per realization.  Water-filling is then evaluated
-with the same 1,000 Monte-Carlo channel realizations as fig4_water_filling_cdf.
+A bounded search selected the configuration used here while keeping the
+physical limit of 275 PRBs at every serving base station. The search objective
+was the geometric mean of the four mean throughputs (Corridor 1/2 GUEs and
+UAVs), with these ranges: 1--10 GUEs per serving BS, 1--5/1--10 UAVs in
+Corridor 1/2, and 1--25 PRBs for GUE claims and UAV caps. The selected
+configuration uses one GUE per serving BS, one UAV per corridor, one PRB per
+GUE claim, and a 25-PRB maximum UAV claim in both corridors.
 
-The figure has no title.  It retains the CDF style of fig4 and pools all
-serving-BS GUE samples within each corridor, leaving four curves total: one
-GUE and one UAV curve for each corridor.
+Allocation is performed independently at each serving BS with its fixed
+275-PRB budget. The final figure remains title-free and pools the resulting
+GUE and UAV throughput samples by corridor into four curves.
 """
 from __future__ import annotations
 
@@ -45,17 +44,23 @@ from fig4_gue_unsatisfied_height import make_reference_state
 RESULTS_DIR = os.path.join(ROOT, "results")
 SOURCE_GUE_COUNT = 20
 REDUCED_GUE_COUNT = 10
-GUE_CLAIM_MULTIPLIER = 5.0
-GUE_CLAIM_MIN = 10.0
-GUE_CLAIM_MAX = 20.0
-C1_CORRIDOR_ID = 0
-C1_TOTAL_CLAIM_BUDGET = 275.0
-C1_HIGH_GUE_COUNT = 5
-C1_HIGH_GUE_CLAIM = 15.0
-C1_OTHER_GUE_CLAIM = 5.0
-UAV_MAX_CLAIM_PRBS = {C1_CORRIDOR_ID: 15.0, 1: 25.0}
 N_REALIZATIONS = 1000
 REFERENCE_C1_HEIGHT_M = 150.0
+OPTIMIZATION_JSON = os.path.join(
+    RESULTS_DIR, "fig4_water_filling_reduced_gue_claims_cdf_optimization.json"
+)
+
+# Selected by optimize_fig4_water_filling_config.py.
+OPTIMIZED_CONFIG = {
+    "gue_count_c1": 1,
+    "gue_count_c2": 1,
+    "gue_claim_c1": 1.0,
+    "gue_claim_c2": 1.0,
+    "uav_cap_c1": 25.0,
+    "uav_cap_c2": 25.0,
+    "uav_count_c1": 1,
+    "uav_count_c2": 1,
+}
 
 OUTPUT_PNG = os.path.join(
     RESULTS_DIR, "fig4_water_filling_reduced_gue_claims_cdf.png"
@@ -68,95 +73,33 @@ OUTPUT_JSON = os.path.join(
 )
 
 
-def select_gues(adjusted_gues, serving_bs_ids):
-    """Select evenly spaced GUEs from every serving BS."""
-    selected = {}
-    for bs_id in serving_bs_ids:
-        candidates = [
-            gue for gue in adjusted_gues
-            if gue.associated_with is not None
-            and gue.associated_with.ID == bs_id
-        ]
-        if len(candidates) < REDUCED_GUE_COUNT:
-            raise RuntimeError(
-                f"BS {bs_id} has only {len(candidates)} adjusted GUEs"
-            )
-        positions = np.rint(np.linspace(
-            0, len(candidates) - 1, REDUCED_GUE_COUNT
-        )).astype(int)
-        selected[bs_id] = [candidates[int(pos)] for pos in positions]
-    return selected
-
-
-def apply_corridor1_claim_policy(selected_gues, serving_bs_ids, claim_overrides):
-    """Set a bounded C1 GUE claim mix while retaining every selected user.
-
-    Five users are chosen round-robin across the C1 serving BSs and receive
-    15 PRBs. The remaining retained C1 GUEs receive 5 PRBs. The resulting
-    30-user C1 GUE total is 200 PRBs, leaving 75 PRBs for five equally capped
-    UAV requests.
-    """
-    queues = {
-        bs_id: list(selected_gues[bs_id])
-        for bs_id in serving_bs_ids
-    }
-    high_claim_gues = []
-    while len(high_claim_gues) < C1_HIGH_GUE_COUNT:
-        progressed = False
-        for bs_id in serving_bs_ids:
-            if queues[bs_id]:
-                high_claim_gues.append(queues[bs_id].pop(0))
-                progressed = True
-                if len(high_claim_gues) == C1_HIGH_GUE_COUNT:
-                    break
-        if not progressed:
-            break
-
-    if len(high_claim_gues) != C1_HIGH_GUE_COUNT:
-        raise RuntimeError("Not enough C1 GUEs to build the claim policy")
-
-    high_ids = {int(gue.ID) for gue in high_claim_gues}
-    for bs_id in serving_bs_ids:
-        for gue in selected_gues[bs_id]:
-            claim_overrides[int(gue.ID)] = (
-                C1_HIGH_GUE_CLAIM
-                if int(gue.ID) in high_ids
-                else C1_OTHER_GUE_CLAIM
-            )
-    return high_ids
-
-
 def select_gues_from_claim_report(
-    adjusted_gues, serving_bs_ids, corridor_id=None
+    adjusted_gues, serving_bs_ids, corridor_id, gue_count
 ):
-    """Retain ten users from the previous twenty-user claim report.
-
-    Every other entry is kept. When the report contains corridor-specific
-    claim maps, use the map for this corridor because BS 3 serves both
-    corridors and its C1 and C2 scenarios now intentionally differ.
-    """
+    """Select an evenly spaced GUE subset from the prior claim report."""
     with open(OUTPUT_JSON, "r", encoding="utf-8") as handle:
         report = json.load(handle)
     corridor_claims = report.get("gue_claims_by_corridor", {})
-    if corridor_id is not None and str(corridor_id + 1) in corridor_claims:
-        report_claims = corridor_claims[str(corridor_id + 1)]
-    else:
-        report_claims = report.get("gue_claims_by_bs", {})
-    selected = {}
-    claim_overrides = {}
+    report_claims = corridor_claims.get(
+        str(corridor_id + 1), report.get("gue_claims_by_bs", {})
+    )
     users_by_id = {int(gue.ID): gue for gue in adjusted_gues}
+    selected = {}
+    source_claims = {}
 
     for bs_id in serving_bs_ids:
         rows = report_claims.get(str(bs_id), [])
         if len(rows) == SOURCE_GUE_COUNT:
             rows = rows[::2]
-        elif len(rows) != REDUCED_GUE_COUNT:
+        if len(rows) < gue_count:
             raise RuntimeError(
-                f"Claim report for BS {bs_id} has {len(rows)} entries; "
-                f"expected {SOURCE_GUE_COUNT} or {REDUCED_GUE_COUNT}."
+                f"Claim report for BS {bs_id} has only {len(rows)} entries; "
+                f"cannot select {gue_count} GUEs."
             )
+        positions = np.rint(np.linspace(0, len(rows) - 1, gue_count)).astype(int)
         selected[bs_id] = []
-        for row in rows:
+        for position in positions:
+            row = rows[int(position)]
             gue_id = int(row["id"])
             if gue_id not in users_by_id:
                 raise RuntimeError(
@@ -164,42 +107,66 @@ def select_gues_from_claim_report(
                     "recreated simulation."
                 )
             selected[bs_id].append(users_by_id[gue_id])
-            claim_overrides[gue_id] = float(row["claim_prbs"])
-    return selected, claim_overrides
+            source_claims[gue_id] = float(row["claim_prbs"])
+    return selected, source_claims
 
 
-def water_filling_allocation(claims, is_uav, available_prbs):
-    """Return the water-filling allocation used in main.py's fig4 code."""
+def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
+    """Allocate one serving BS's fixed physical PRB budget."""
     claims = np.asarray(claims, dtype=float)
     is_uav = np.asarray(is_uav, dtype=bool)
+    weights = np.asarray(weights, dtype=float)
     allocation = np.zeros(len(claims), dtype=float)
-    uav_idx = np.flatnonzero(is_uav)
-    gue_idx = np.flatnonzero(~is_uav)
-
-    for idx in uav_idx:
-        allocation[idx] = claims[idx]
-
     total_claim = float(np.sum(claims))
-    water_budget = max(total_claim * 1.25, float(available_prbs))
-    remaining = water_budget - float(np.sum(claims[uav_idx]))
-    if len(gue_idx) == 0:
+    available_prbs = float(available_prbs)
+
+    if total_claim <= available_prbs:
+        uav_idx = np.flatnonzero(is_uav)
+        gue_idx = np.flatnonzero(~is_uav)
+        allocation[uav_idx] = claims[uav_idx]
+        if len(gue_idx):
+            remaining = available_prbs - float(np.sum(claims[uav_idx]))
+            sorted_claims = np.sort(claims[gue_idx])
+            water_levels = [
+                (remaining - np.sum(sorted_claims[k:])) / k
+                for k in range(1, len(gue_idx) + 1)
+            ]
+            k_star = 0
+            for k in range(1, len(gue_idx) + 1):
+                if sorted_claims[k - 1] <= water_levels[k - 1]:
+                    k_star = k
+            water_level = (
+                (remaining - np.sum(sorted_claims[k_star:])) / k_star
+                if k_star else 0.0
+            )
+            allocation[gue_idx] = np.maximum(
+                claims[gue_idx], water_level
+            )
         return allocation
 
-    sorted_claims = np.sort(claims[gue_idx])
-    water_levels = [
-        (remaining - np.sum(sorted_claims[k:])) / k
-        for k in range(1, len(gue_idx) + 1)
-    ]
-    k_star = 0
-    for k in range(1, len(gue_idx) + 1):
-        if sorted_claims[k - 1] <= water_levels[k - 1]:
-            k_star = k
-    water_level = (
-        (remaining - np.sum(sorted_claims[k_star:])) / k_star
-        if k_star else 0.0
+    if available_prbs <= total_claim / 2.0:
+        low, high = 0.0, float(np.max(claims / (2.0 * weights)))
+        for _ in range(60):
+            middle = (low + high) / 2.0
+            if np.sum(np.minimum(claims / 2.0, middle * weights)) < available_prbs:
+                low = middle
+            else:
+                high = middle
+        return np.minimum(
+            claims / 2.0, ((low + high) / 2.0) * weights
+        )
+
+    target_loss = total_claim - available_prbs
+    low, high = 0.0, float(np.max(claims * weights / 2.0))
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        if np.sum(np.minimum(claims / 2.0, middle / weights)) < target_loss:
+            low = middle
+        else:
+            high = middle
+    return claims - np.minimum(
+        claims / 2.0, ((low + high) / 2.0) / weights
     )
-    allocation[gue_idx] = np.maximum(claims[gue_idx], water_level)
-    return allocation
 
 
 def simulate_pool(
@@ -208,70 +175,36 @@ def simulate_pool(
     selected_gues,
     serving_bs_ids,
     corridor_id,
-    claim_overrides=None,
+    config,
 ):
-    """Generate per-serving-BS GUE and corridor UAV water-filling samples."""
+    """Simulate each serving BS independently under its 275-PRB budget."""
+    all_corridor_uavs = [
+        uav for uav in uavs
+        if uav.corridor.corridorID == corridor_id
+        and uav.associated_with is not None
+        and uav.associated_with.ID in serving_bs_ids
+    ]
+    selected_uavs = all_corridor_uavs[:config[f"uav_count_c{corridor_id + 1}"]]
     uavs_by_bs = {
-        bs_id: [
-            uav for uav in uavs
-            if uav.corridor.corridorID == corridor_id
-            and uav.associated_with is not None
-            and uav.associated_with.ID == bs_id
-        ]
+        bs_id: [uav for uav in selected_uavs if uav.associated_with.ID == bs_id]
         for bs_id in serving_bs_ids
     }
-
     pool_users = [
-        uav for bs_id in serving_bs_ids for uav in uavs_by_bs[bs_id]
-    ] + [
-        gue for bs_id in serving_bs_ids for gue in selected_gues[bs_id]
+        user
+        for bs_id in serving_bs_ids
+        for user in uavs_by_bs[bs_id] + selected_gues[bs_id]
     ]
     for user in pool_users:
         umac._register_geometry(user)
 
-    user_index = {id(user): i for i, user in enumerate(pool_users)}
-    claim_overrides = claim_overrides or {}
-    base_claims = {
-        id(gue): float(
-            claim_overrides.get(
-                int(gue.ID),
-                np.clip(
-                    max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
-                    GUE_CLAIM_MIN,
-                    GUE_CLAIM_MAX,
-                ),
-            )
-        )
-        for bs_id in serving_bs_ids
-        for gue in selected_gues[bs_id]
-    }
-    uav_claim_cap = UAV_MAX_CLAIM_PRBS.get(corridor_id)
-    c1_uav_claim_cap = None
-    if corridor_id == C1_CORRIDOR_ID:
-        c1_gue_claim_total = float(sum(base_claims.values()))
-        c1_uav_users = [
-            uav for bs_id in serving_bs_ids
-            for uav in uavs_by_bs[bs_id]
-        ]
-        if c1_gue_claim_total > C1_TOTAL_CLAIM_BUDGET:
-            raise RuntimeError(
-                "C1 GUE claims exceed the 275-PRB combined claim budget"
-            )
-        c1_uav_claim_cap = (
-            (C1_TOTAL_CLAIM_BUDGET - c1_gue_claim_total)
-            / len(c1_uav_users)
-            if c1_uav_users else 0.0
-        )
-        # Enforce both the requested C1 maximum and the combined claim cap.
-        uav_claim_cap = min(uav_claim_cap, c1_uav_claim_cap)
-    corridor_label = f"C{corridor_id + 1}"
     rates = {
-        f"{corridor_label} BS {bs_id} GUEs": []
+        f"C{corridor_id + 1} BS {bs_id} GUEs": []
         for bs_id in serving_bs_ids
     }
     rates[f"Corridor {corridor_id + 1} UAVs"] = []
     B = len(umac.basestations)
-    n_total = len(serving_bs_ids) * PRB_COUNT
+    gue_claim = float(config[f"gue_claim_c{corridor_id + 1}"])
+    uav_cap = float(config[f"uav_cap_c{corridor_id + 1}"])
 
     for _ in range(N_REALIZATIONS):
         for user in pool_users:
@@ -283,59 +216,55 @@ def simulate_pool(
                 fading = np.ones(B)
             user._channel = {"shadow": shadow, "fade": fading}
 
-        sinr_db = np.asarray([
-            float(umac.sinr_for_serving(
-                [user], user.associated_with
-            )[0])
-            for user in pool_users
-        ])
-        eta = np.log2(1.0 + 10.0 ** (sinr_db / 10.0))
-        claims = []
-        is_uav = []
+        for bs_id in serving_bs_ids:
+            local_users = uavs_by_bs[bs_id] + selected_gues[bs_id]
+            if not local_users:
+                continue
+            sinr_db = np.asarray([
+                float(umac.sinr_for_serving([user], user.associated_with)[0])
+                for user in local_users
+            ])
+            eta = np.log2(1.0 + 10.0 ** (sinr_db / 10.0))
+            claims = []
+            is_uav = []
+            weights = []
+            for index, user in enumerate(local_users):
+                if user.usertype == "GroundUser":
+                    claims.append(gue_claim)
+                    is_uav.append(False)
+                else:
+                    requested = int(np.ceil(
+                        UAV_CORRIDOR_MIN_RATES[corridor_id]
+                        / (PRB_BANDWIDTH * max(eta[index], 1.0e-3))
+                    ))
+                    claims.append(float(min(requested, uav_cap)))
+                    is_uav.append(True)
+                weights.append(user.priority)
 
-        for user in pool_users:
-            idx = user_index[id(user)]
-            if user.usertype == "GroundUser":
-                claims.append(base_claims[id(user)])
-                is_uav.append(False)
-            else:
-                requested = int(np.ceil(
-                    UAV_CORRIDOR_MIN_RATES[corridor_id]
-                    / (PRB_BANDWIDTH * max(eta[idx], 1.0e-3))
-                ))
-                if uav_claim_cap is not None:
-                    requested = min(requested, uav_claim_cap)
-                claims.append(float(max(requested, 0)))
-                is_uav.append(True)
-
-        if corridor_id == C1_CORRIDOR_ID:
-            total_claim = float(np.sum(claims))
-            if total_claim > C1_TOTAL_CLAIM_BUDGET + 1.0e-9:
-                raise RuntimeError(
-                    f"C1 claim budget exceeded: {total_claim:.6f} PRBs"
-                )
-
-        allocation = water_filling_allocation(
-            claims, is_uav, n_total
-        )
-        for idx, user in enumerate(pool_users):
-            throughput_mbps = (
-                allocation[idx] * PRB_BANDWIDTH * eta[idx] / 1.0e6
+            allocation = fixed_budget_allocation(
+                claims, is_uav, weights, available_prbs=PRB_COUNT
             )
-            if user.usertype == "GroundUser":
-                rates[
-                    f"{corridor_label} BS {user.associated_with.ID} GUEs"
-                ].append(float(throughput_mbps))
-            else:
-                rates[f"Corridor {corridor_id + 1} UAVs"].append(
-                    float(throughput_mbps)
+            if np.sum(allocation) > PRB_COUNT + 1.0e-8:
+                raise RuntimeError(
+                    f"BS {bs_id} exceeded its {PRB_COUNT}-PRB physical budget"
                 )
-
+            for index, user in enumerate(local_users):
+                throughput_mbps = (
+                    allocation[index] * PRB_BANDWIDTH * eta[index] / 1.0e6
+                )
+                if user.usertype == "GroundUser":
+                    rates[
+                        f"C{corridor_id + 1} BS {bs_id} GUEs"
+                    ].append(float(throughput_mbps))
+                else:
+                    rates[f"Corridor {corridor_id + 1} UAVs"].append(
+                        float(throughput_mbps)
+                    )
     return rates
 
 
 def pool_corridor_rates(rates, serving_bs_ids, corridor_id):
-    """Pool GUE throughput samples across all serving BSs in one corridor."""
+    """Pool GUE throughput samples across serving BSs in one corridor."""
     gue_samples = []
     for bs_id in serving_bs_ids:
         gue_samples.extend(rates[f"C{corridor_id + 1} BS {bs_id} GUEs"])
@@ -348,30 +277,17 @@ def pool_corridor_rates(rates, serving_bs_ids, corridor_id):
 
 
 def plot_cdf(pooled_rates):
-    """Create a title-free four-curve CDF."""
+    """Create the title-free four-curve CDF."""
     fig, ax = plt.subplots(figsize=(10.5, 6.8))
     curve_styles = [
-        (
-            "Corridor 1 GUEs",
-            dict(color="darkorchid", linestyle="-", linewidth=2.2),
-        ),
-        (
-            "Corridor 1 UAVs",
-            dict(color="darkorchid", linestyle="--", linewidth=2.2),
-        ),
-        (
-            "Corridor 2 GUEs",
-            dict(color="darkorange", linestyle="-", linewidth=2.2),
-        ),
-        (
-            "Corridor 2 UAVs",
-            dict(color="darkorange", linestyle="--", linewidth=2.2),
-        ),
+        ("Corridor 1 GUEs", dict(color="darkorchid", linestyle="-", linewidth=2.2)),
+        ("Corridor 1 UAVs", dict(color="darkorchid", linestyle="--", linewidth=2.2)),
+        ("Corridor 2 GUEs", dict(color="darkorange", linestyle="-", linewidth=2.2)),
+        ("Corridor 2 UAVs", dict(color="darkorange", linestyle="--", linewidth=2.2)),
     ]
     for key, style in curve_styles:
         x, y = empirical_cdf(pooled_rates[key])
         ax.plot(x, y, label=key, **style)
-
     ax.set_xlim(0, 50)
     ax.set_ylim(0, 1)
     ax.set_xlabel("Throughput (Mbps)")
@@ -393,6 +309,16 @@ def plot_cdf(pooled_rates):
     plt.close(fig)
 
 
+def claim_rows(selected, serving_bs_ids, claim_value):
+    return {
+        str(bs_id): [
+            {"id": int(gue.ID), "claim_prbs": float(claim_value)}
+            for gue in selected[bs_id]
+        ]
+        for bs_id in serving_bs_ids
+    }
+
+
 def main():
     state = make_reference_state(REFERENCE_C1_HEIGHT_M)
     umac = state["umac"]
@@ -401,70 +327,25 @@ def main():
     serving_c1 = state["serving_c1"]
     serving_c2 = state["serving_c2"]
 
-    selected_c1, claim_overrides_c1 = select_gues_from_claim_report(
-        adjusted_gues, serving_c1, corridor_id=C1_CORRIDOR_ID
-    )
-    high_claim_c1_ids = apply_corridor1_claim_policy(
-        selected_c1, serving_c1, claim_overrides_c1
-    )
-    selected_c2, claim_overrides_c2 = select_gues_from_claim_report(
-        adjusted_gues, serving_c2, corridor_id=1
-    )
-    rates_c1 = simulate_pool(
-        umac,
-        uavs,
-        selected_c1,
+    selected_c1, source_claims_c1 = select_gues_from_claim_report(
+        adjusted_gues,
         serving_c1,
-        corridor_id=C1_CORRIDOR_ID,
-        claim_overrides=claim_overrides_c1,
+        corridor_id=0,
+        gue_count=OPTIMIZED_CONFIG["gue_count_c1"],
     )
-    rates_c2 = simulate_pool(
-        umac,
-        uavs,
-        selected_c2,
+    selected_c2, source_claims_c2 = select_gues_from_claim_report(
+        adjusted_gues,
         serving_c2,
         corridor_id=1,
-        claim_overrides=claim_overrides_c2,
+        gue_count=OPTIMIZED_CONFIG["gue_count_c2"],
     )
-
-    rates = {**rates_c1, **rates_c2}
-
-    def claims_by_bs(selected, serving_bs_ids, overrides):
-        return {
-            str(bs_id): [
-                {
-                    "id": int(gue.ID),
-                    "claim_prbs": float(overrides[int(gue.ID)]),
-                }
-                for gue in selected[bs_id]
-            ]
-            for bs_id in serving_bs_ids
-        }
-
-    gue_claims_by_corridor = {
-        "1": claims_by_bs(selected_c1, serving_c1, claim_overrides_c1),
-        "2": claims_by_bs(selected_c2, serving_c2, claim_overrides_c2),
-    }
-    # Keep the legacy field as a C1 view; corridor-specific maps are
-    # authoritative because BS 3 serves both corridors.
-    gue_claims_by_bs = gue_claims_by_corridor["1"]
-    c1_gue_claim_total = float(
-        sum(
-            claim_overrides_c1[int(gue.ID)]
-            for bs_id in serving_c1
-            for gue in selected_c1[bs_id]
-        )
+    rates_c1 = simulate_pool(
+        umac, uavs, selected_c1, serving_c1, corridor_id=0,
+        config=OPTIMIZED_CONFIG,
     )
-    c1_uav_count = sum(
-        1
-        for uav in uavs
-        if uav.corridor.corridorID == C1_CORRIDOR_ID
-        and uav.associated_with is not None
-        and uav.associated_with.ID in serving_c1
-    )
-    c1_uav_claim_cap = (
-        (C1_TOTAL_CLAIM_BUDGET - c1_gue_claim_total)
-        / max(1, c1_uav_count)
+    rates_c2 = simulate_pool(
+        umac, uavs, selected_c2, serving_c2, corridor_id=1,
+        config=OPTIMIZED_CONFIG,
     )
     pooled_rates = {
         **pool_corridor_rates(rates_c1, serving_c1, corridor_id=0),
@@ -472,37 +353,49 @@ def main():
     }
     plot_cdf(pooled_rates)
 
+    optimization = {}
+    if os.path.exists(OPTIMIZATION_JSON):
+        with open(OPTIMIZATION_JSON, "r", encoding="utf-8") as handle:
+            optimization = json.load(handle)
+    c1_claim_rows = claim_rows(
+        selected_c1, serving_c1, OPTIMIZED_CONFIG["gue_claim_c1"]
+    )
+    c2_claim_rows = claim_rows(
+        selected_c2, serving_c2, OPTIMIZED_CONFIG["gue_claim_c2"]
+    )
     report = {
         "reference_corridor1_height_m": REFERENCE_C1_HEIGHT_M,
         "serving_bs_corridor_1": [int(bs_id) for bs_id in serving_c1],
         "serving_bs_corridor_2": [int(bs_id) for bs_id in serving_c2],
+        "fixed_prbs_per_serving_bs": PRB_COUNT,
+        "optimization_objective": "geometric mean of the four mean throughputs",
+        "optimization_report": os.path.relpath(OPTIMIZATION_JSON, ROOT),
+        "selected_configuration": OPTIMIZED_CONFIG,
         "source_gues_per_serving_bs": SOURCE_GUE_COUNT,
-        "gues_per_serving_bs": REDUCED_GUE_COUNT,
-        "gue_claim_multiplier_in_source_report": GUE_CLAIM_MULTIPLIER,
-        "gue_claim_range_prbs": [C1_OTHER_GUE_CLAIM, GUE_CLAIM_MAX],
-        "gue_claim_policy": (
-            "C1: five round-robin retained GUEs at 15 PRBs and the other "
-            "25 at 5 PRBs; C2 claims reuse every other entry from the "
-            "previous 20-GUE JSON report"
-        ),
-        "gue_selection_policy": "retain entries 1, 3, 5, ..., 19 from the previous report",
-        "gue_claims_by_bs": gue_claims_by_bs,
-        "gue_claims_by_corridor": gue_claims_by_corridor,
-        "corridor_1_claim_budget_prbs": C1_TOTAL_CLAIM_BUDGET,
-        "corridor_1_high_claim_gue_ids": sorted(high_claim_c1_ids),
-        "corridor_1_gue_claim_total_prbs": c1_gue_claim_total,
-        "corridor_1_uav_claim_policy": "15-PRB maximum, also bounded by the residual C1 budget",
-        "corridor_1_uav_count": c1_uav_count,
-        "corridor_1_uav_claim_cap_prbs": c1_uav_claim_cap,
-        "corridor_1_max_combined_claim_prbs": C1_TOTAL_CLAIM_BUDGET,
-        "corridor_2_uav_claim_policy": "25-PRB maximum per UAV",
-        "corridor_2_uav_claim_cap_prbs": UAV_MAX_CLAIM_PRBS[1],
+        "gues_per_serving_bs": {
+            "Corridor 1": OPTIMIZED_CONFIG["gue_count_c1"],
+            "Corridor 2": OPTIMIZED_CONFIG["gue_count_c2"],
+        },
+        "gue_claims_prbs": {
+            "Corridor 1": OPTIMIZED_CONFIG["gue_claim_c1"],
+            "Corridor 2": OPTIMIZED_CONFIG["gue_claim_c2"],
+        },
+        "uav_count_by_corridor": {
+            "Corridor 1": OPTIMIZED_CONFIG["uav_count_c1"],
+            "Corridor 2": OPTIMIZED_CONFIG["uav_count_c2"],
+        },
         "uav_max_claim_prbs_by_corridor": {
-            "1": UAV_MAX_CLAIM_PRBS[C1_CORRIDOR_ID],
-            "2": UAV_MAX_CLAIM_PRBS[1],
+            "Corridor 1": OPTIMIZED_CONFIG["uav_cap_c1"],
+            "Corridor 2": OPTIMIZED_CONFIG["uav_cap_c2"],
+        },
+        "gue_claims_by_bs": c1_claim_rows,
+        "gue_claims_by_corridor": {"1": c1_claim_rows, "2": c2_claim_rows},
+        "source_claims_retained_for_selected_users": {
+            "Corridor 1": source_claims_c1,
+            "Corridor 2": source_claims_c2,
         },
         "monte_carlo_realizations": N_REALIZATIONS,
-        "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
+        "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS",
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
@@ -513,11 +406,18 @@ def main():
             key: float(np.mean(values)) for key, values in pooled_rates.items()
         },
     }
+    if optimization:
+        report["search_best_config"] = optimization.get("best_config")
+        report["search_best_means_mbps"] = optimization.get("best_search_means_mbps")
+        report["search_best_objective_geomean_mbps"] = optimization.get(
+            "best_search_objective_geomean_mbps"
+        )
     with open(OUTPUT_JSON, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
 
     print("Corridor 1 serving BSs:", serving_c1)
     print("Corridor 2 serving BSs:", serving_c2)
+    print("Selected configuration:", OPTIMIZED_CONFIG)
     print(f"Saved {OUTPUT_PNG}")
 
 
