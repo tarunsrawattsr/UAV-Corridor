@@ -1,22 +1,28 @@
 {
   "objective": "geometric mean of the four mean throughputs",
   "search_realizations": 100,
-  "candidate_count": 228,
+  "candidate_count": 225,
   "seed": 20260910,
   "fixed_prbs_per_serving_bs": 275,
   "ranges": {
     "gue_per_serving_bs": [
       8,
-      15
+      8
     ],
     "gue_claim_prbs": [
-      1,
-      1
-    ],
-    "uav_cap_prbs": [
-      20,
+      11,
       25
     ],
+    "uav_cap_prbs": {
+      "Corridor 1": [
+        25,
+        25
+      ],
+      "Corridor 2": [
+        20,
+        20
+      ]
+    },
     "uav_count_c1": [
       7,
       7
@@ -29,8 +35,8 @@
   "best_config": {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
-    "gue_claim_c1": 1,
-    "gue_claim_c2": 1,
+    "gue_claim_c1": 11,
+    "gue_claim_c2": 17,
     "uav_cap_c1": 25,
     "uav_cap_c2": 20,
     "uav_count_c1": 7,
@@ -39,160 +45,160 @@
   "best_search_means_mbps": {
     "Corridor 1 GUEs": 2.5201574479581668,
     "Corridor 1 UAVs": 13.272058103679763,
-    "Corridor 2 GUEs": 2.7889903717006588,
-    "Corridor 2 UAVs": 20.04313142899557
+    "Corridor 2 GUEs": 2.7942879694817138,
+    "Corridor 2 UAVs": 20.005674243050958
   },
-  "best_search_objective_geomean_mbps": 6.575740019753067,
+  "best_search_objective_geomean_mbps": 6.575784552053181,
   "top_10": [
     {
-      "objective_geomean_mbps": 6.575740019753067,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
+      "gue_claim_c1": 11,
+      "gue_claim_c2": 17,
       "uav_cap_c1": 25,
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
       "Corridor 1 GUEs": 2.5201574479581668,
       "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.7889903717006588,
-      "Corridor 2 UAVs": 20.04313142899557
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     },
     {
-      "objective_geomean_mbps": 6.564503363562422,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
+      "gue_claim_c1": 12,
+      "gue_claim_c2": 17,
       "uav_cap_c1": 25,
-      "uav_cap_c2": 21,
+      "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
       "Corridor 1 GUEs": 2.5201574479581668,
       "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.6548968772468906,
-      "Corridor 2 UAVs": 20.91191935389582
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     },
     {
-      "objective_geomean_mbps": 6.547983203443044,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 24,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.5358669394821556,
-      "Corridor 1 UAVs": 12.968542685021685,
-      "Corridor 2 GUEs": 2.7889903717006588,
-      "Corridor 2 UAVs": 20.04313142899557
-    },
-    {
-      "objective_geomean_mbps": 6.545247017383175,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
+      "gue_claim_c1": 13,
+      "gue_claim_c2": 17,
       "uav_cap_c1": 25,
-      "uav_cap_c2": 22,
+      "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
       "Corridor 1 GUEs": 2.5201574479581668,
       "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.523718192300632,
-      "Corridor 2 UAVs": 21.74189323481343
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     },
     {
-      "objective_geomean_mbps": 6.5367939782336855,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 24,
-      "uav_cap_c2": 21,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.5358669394821556,
-      "Corridor 1 UAVs": 12.968542685021685,
-      "Corridor 2 GUEs": 2.6548968772468906,
-      "Corridor 2 UAVs": 20.91191935389582
-    },
-    {
-      "objective_geomean_mbps": 6.5367939782336855,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 24,
-      "uav_cap_c2": 21,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.5358669394821556,
-      "Corridor 1 UAVs": 12.968542685021685,
-      "Corridor 2 GUEs": 2.6548968772468906,
-      "Corridor 2 UAVs": 20.91191935389582
-    },
-    {
-      "objective_geomean_mbps": 6.5184884693026275,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
+      "gue_claim_c1": 14,
+      "gue_claim_c2": 17,
       "uav_cap_c1": 25,
-      "uav_cap_c2": 23,
+      "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
       "Corridor 1 GUEs": 2.5201574479581668,
       "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.396079596600872,
-      "Corridor 2 UAVs": 22.527884809969716
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     },
     {
-      "objective_geomean_mbps": 6.517618914900489,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 24,
-      "uav_cap_c2": 22,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.5358669394821556,
-      "Corridor 1 UAVs": 12.968542685021685,
-      "Corridor 2 GUEs": 2.523718192300632,
-      "Corridor 2 UAVs": 21.74189323481343
-    },
-    {
-      "objective_geomean_mbps": 6.516931502534626,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 23,
+      "gue_claim_c1": 15,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.551910820125255,
-      "Corridor 1 UAVs": 12.6442927546887,
-      "Corridor 2 GUEs": 2.7889903717006588,
-      "Corridor 2 UAVs": 20.04313142899557
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     },
     {
-      "objective_geomean_mbps": 6.516931502534626,
+      "objective_geomean_mbps": 6.575784552053181,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 23,
+      "gue_claim_c1": 16,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.551910820125255,
-      "Corridor 1 UAVs": 12.6442927546887,
-      "Corridor 2 GUEs": 2.7889903717006588,
-      "Corridor 2 UAVs": 20.04313142899557
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
+    },
+    {
+      "objective_geomean_mbps": 6.575784552053181,
+      "gue_count_c1": 8,
+      "gue_count_c2": 8,
+      "gue_claim_c1": 17,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
+      "uav_cap_c2": 20,
+      "uav_count_c1": 7,
+      "uav_count_c2": 7,
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
+    },
+    {
+      "objective_geomean_mbps": 6.575784552053181,
+      "gue_count_c1": 8,
+      "gue_count_c2": 8,
+      "gue_claim_c1": 18,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
+      "uav_cap_c2": 20,
+      "uav_count_c1": 7,
+      "uav_count_c2": 7,
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
+    },
+    {
+      "objective_geomean_mbps": 6.575784552053181,
+      "gue_count_c1": 8,
+      "gue_count_c2": 8,
+      "gue_claim_c1": 19,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
+      "uav_cap_c2": 20,
+      "uav_count_c1": 7,
+      "uav_count_c2": 7,
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
+    },
+    {
+      "objective_geomean_mbps": 6.575784552053181,
+      "gue_count_c1": 8,
+      "gue_count_c2": 8,
+      "gue_claim_c1": 20,
+      "gue_claim_c2": 17,
+      "uav_cap_c1": 25,
+      "uav_cap_c2": 20,
+      "uav_count_c1": 7,
+      "uav_count_c2": 7,
+      "Corridor 1 GUEs": 2.5201574479581668,
+      "Corridor 1 UAVs": 13.272058103679763,
+      "Corridor 2 GUEs": 2.7942879694817138,
+      "Corridor 2 UAVs": 20.005674243050958
     }
   ]
 }

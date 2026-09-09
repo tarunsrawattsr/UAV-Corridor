@@ -3,10 +3,10 @@
 The search keeps the reference Algorithm 3 deployment and serving associations,
 keeps each serving BS at its physical 275-PRB budget, and optimizes a balanced
 objective: the geometric mean of the four mean throughputs (C1/C2 GUE and UAV
-curves). It searches 8--15 GUEs per serving BS, fixes seven UAVs in each
-corridor, and searches 20--25 PRBs for each corridor's UAV maximum allocation.
-The prior 1-PRB GUE claim configuration is held fixed while choosing the
-population and two UAV caps.
+curves). It fixes eight GUEs per serving BS, seven UAVs in each corridor, and
+the previously selected UAV caps of 25 PRBs in C1 and 20 PRBs in C2. It
+searches independent GUE claims from 11 through 25 PRBs, then writes the best
+pair.
 
 The final CDF generator consumes the configuration written by this script.
 """
@@ -39,8 +39,11 @@ REFERENCE_C1_HEIGHT_M = 150.0
 SEARCH_REALIZATIONS = 100
 C1_UAV_COUNT = 7
 C2_UAV_COUNT = 7
-GUE_CLAIM = 1
-SEARCH_CANDIDATES = 192
+GUE_CLAIM_MIN = 11
+GUE_CLAIM_MAX = 25
+C1_UAV_CAP = 25
+C2_UAV_CAP = 20
+SEARCH_CANDIDATES = 225
 SEED = 20260910
 OUTPUT_JSON = os.path.join(
     ROOT, "results", "fig4_water_filling_reduced_gue_claims_cdf_optimization.json"
@@ -261,37 +264,26 @@ def evaluate(config, context):
     return objective, means
 
 
-def make_config(gue_count_c1, gue_count_c2, c1_cap, c2_cap):
+def make_config(gue_claim_c1, gue_claim_c2):
     return {
-        "gue_count_c1": int(gue_count_c1),
-        "gue_count_c2": int(gue_count_c2),
-        "gue_claim_c1": GUE_CLAIM,
-        "gue_claim_c2": GUE_CLAIM,
-        "uav_cap_c1": int(c1_cap),
-        "uav_cap_c2": int(c2_cap),
+        "gue_count_c1": 8,
+        "gue_count_c2": 8,
+        "gue_claim_c1": int(gue_claim_c1),
+        "gue_claim_c2": int(gue_claim_c2),
+        "uav_cap_c1": C1_UAV_CAP,
+        "uav_cap_c2": C2_UAV_CAP,
         "uav_count_c1": C1_UAV_COUNT,
         "uav_count_c2": C2_UAV_COUNT,
     }
 
 
-def random_config(rng):
-    return make_config(
-        rng.integers(8, 16),
-        rng.integers(8, 16),
-        rng.integers(20, 26),
-        rng.integers(20, 26),
-    )
-
-
 def main():
     context = build_context()
-    rng = np.random.default_rng(SEED)
-    candidates = [random_config(rng) for _ in range(SEARCH_CANDIDATES)]
-    candidates.extend(
-        make_config(8, 8, c1_cap, c2_cap)
-        for c1_cap in range(20, 26)
-        for c2_cap in range(20, 26)
-    )
+    candidates = [
+        make_config(c1_claim, c2_claim)
+        for c1_claim in range(GUE_CLAIM_MIN, GUE_CLAIM_MAX + 1)
+        for c2_claim in range(GUE_CLAIM_MIN, GUE_CLAIM_MAX + 1)
+    ]
     best = None
     leaderboard = []
     for index, config in enumerate(candidates, start=1):
@@ -311,9 +303,12 @@ def main():
         "seed": SEED,
         "fixed_prbs_per_serving_bs": PRB_COUNT,
         "ranges": {
-            "gue_per_serving_bs": [8, 15],
-            "gue_claim_prbs": [GUE_CLAIM, GUE_CLAIM],
-            "uav_cap_prbs": [20, 25],
+            "gue_per_serving_bs": [8, 8],
+            "gue_claim_prbs": [GUE_CLAIM_MIN, GUE_CLAIM_MAX],
+            "uav_cap_prbs": {
+                "Corridor 1": [C1_UAV_CAP, C1_UAV_CAP],
+                "Corridor 2": [C2_UAV_CAP, C2_UAV_CAP],
+            },
             "uav_count_c1": [C1_UAV_COUNT, C1_UAV_COUNT],
             "uav_count_c2": [C2_UAV_COUNT, C2_UAV_COUNT],
         },

@@ -14,8 +14,8 @@
   "selected_configuration": {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
-    "gue_claim_c1": 1.0,
-    "gue_claim_c2": 1.0,
+    "gue_claim_c1": 11.0,
+    "gue_claim_c2": 17.0,
     "uav_cap_c1": 25.0,
     "uav_cap_c2": 20.0,
     "uav_count_c1": 7,
@@ -27,8 +27,8 @@
     "Corridor 2": 8
   },
   "gue_claims_prbs": {
-    "Corridor 1": 1.0,
-    "Corridor 2": 1.0
+    "Corridor 1": 11.0,
+    "Corridor 2": 17.0
   },
   "uav_count_by_corridor": {
     "Corridor 1": 7,
@@ -42,103 +42,103 @@
     "3": [
       {
         "id": 151,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 158,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 165,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 172,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 179,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 186,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 193,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 200,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       }
     ],
     "19": [
       {
         "id": 951,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 958,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 965,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 972,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 979,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 986,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 993,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1000,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       }
     ],
     "23": [
       {
         "id": 1151,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1158,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1165,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1172,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1179,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1186,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1193,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       },
       {
         "id": 1200,
-        "claim_prbs": 1.0
+        "claim_prbs": 11.0
       }
     ]
   },
@@ -147,103 +147,103 @@
       "3": [
         {
           "id": 151,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 158,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 165,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 172,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 179,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 186,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 193,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 200,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         }
       ],
       "19": [
         {
           "id": 951,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 958,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 965,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 972,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 979,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 986,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 993,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1000,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         }
       ],
       "23": [
         {
           "id": 1151,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1158,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1165,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1172,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1179,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1186,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1193,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         },
         {
           "id": 1200,
-          "claim_prbs": 1.0
+          "claim_prbs": 11.0
         }
       ]
     },
@@ -251,35 +251,35 @@
       "3": [
         {
           "id": 151,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 158,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 165,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 172,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 179,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 186,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 193,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         },
         {
           "id": 200,
-          "claim_prbs": 1.0
+          "claim_prbs": 17.0
         }
       ]
     }
@@ -293,7 +293,23 @@
       "179": 1.0,
       "186": 1.0,
       "193": 1.0,
-      "200": 1.0
+      "200": 1.0,
+      "951": 1.0,
+      "958": 1.0,
+      "965": 1.0,
+      "972": 1.0,
+      "979": 1.0,
+      "986": 1.0,
+      "993": 1.0,
+      "1000": 1.0,
+      "1151": 1.0,
+      "1158": 1.0,
+      "1165": 1.0,
+      "1172": 1.0,
+      "1179": 1.0,
+      "1186": 1.0,
+      "1193": 1.0,
+      "1200": 1.0
     },
     "Corridor 2": {
       "151": 1.0,
@@ -322,14 +338,14 @@
   "mean_throughput_mbps": {
     "Corridor 1 GUEs": 2.8643487868971778,
     "Corridor 1 UAVs": 13.181384296623744,
-    "Corridor 2 GUEs": 3.241616911505712,
-    "Corridor 2 UAVs": 19.700059332701798
+    "Corridor 2 GUEs": 3.2483394033514252,
+    "Corridor 2 UAVs": 19.659514046849537
   },
   "search_best_config": {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
-    "gue_claim_c1": 1,
-    "gue_claim_c2": 1,
+    "gue_claim_c1": 11,
+    "gue_claim_c2": 17,
     "uav_cap_c1": 25,
     "uav_cap_c2": 20,
     "uav_count_c1": 7,
@@ -338,8 +354,8 @@
   "search_best_means_mbps": {
     "Corridor 1 GUEs": 2.5201574479581668,
     "Corridor 1 UAVs": 13.272058103679763,
-    "Corridor 2 GUEs": 2.7889903717006588,
-    "Corridor 2 UAVs": 20.04313142899557
+    "Corridor 2 GUEs": 2.7942879694817138,
+    "Corridor 2 UAVs": 20.005674243050958
   },
-  "search_best_objective_geomean_mbps": 6.575740019753067
+  "search_best_objective_geomean_mbps": 6.575784552053181
 }

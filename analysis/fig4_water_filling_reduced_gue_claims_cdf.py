@@ -3,10 +3,9 @@
 A bounded search selected the configuration used here while keeping the
 physical limit of 275 PRBs at every serving base station. The search objective
 was the geometric mean of the four mean throughputs (Corridor 1/2 GUEs and
-UAVs). The current experiment searches 8--15 GUEs per serving BS with
-seven UAVs in each corridor. It searches the 20--25 PRB maximum-UAV
-allocation range for the balanced best population/cap configuration; GUE
-claims remain at one PRB.
+UAVs). The current experiment keeps eight GUEs and seven UAVs per corridor,
+keeps the previously selected UAV caps (25 PRBs in C1 and 20 PRBs in C2), and
+searches GUE claims from 11 through 25 PRBs for the balanced best pair.
 
 Allocation is performed independently at each serving BS with its fixed
 275-PRB budget. The final figure remains title-free and pools the resulting
@@ -54,8 +53,8 @@ OPTIMIZATION_JSON = os.path.join(
 OPTIMIZED_CONFIG = {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
-    "gue_claim_c1": 1.0,
-    "gue_claim_c2": 1.0,
+    "gue_claim_c1": 11.0,
+    "gue_claim_c2": 17.0,
     "uav_cap_c1": 25.0,
     "uav_cap_c2": 20.0,
     "uav_count_c1": 7,
