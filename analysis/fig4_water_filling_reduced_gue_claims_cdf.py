@@ -1,11 +1,11 @@
 """Water-filling CDF with fewer GUEs and increased GUE claims.
 
 The reference Algorithm 3 simulation is run once at the reference Corridor-1
-height of 150 m.  Each serving BS contributes 20 selected GUEs instead of its
-usual 50 (the Corridor-2-only serving BS is also reduced to 20).  Every
-retained GUE claim is first multiplied by five and then clipped to the range
-10--20 PRBs.  Water-filling is then evaluated with the same 1,000 Monte-Carlo
-channel realizations as fig4_water_filling_cdf.
+height of 150 m.  Each serving BS contributes 10 GUEs instead of its previous
+20 (and instead of the original 50).  The retained users and claims are read
+from the previous JSON report, keeping every other entry so each retained
+claim remains unchanged.  Water-filling is then evaluated with the same 1,000
+Monte-Carlo channel realizations as fig4_water_filling_cdf.
 
 The figure has no title.  It retains the CDF style of fig4 and pools all
 serving-BS GUE samples within each corridor, leaving four curves total: one
@@ -41,7 +41,8 @@ from func.helper import empirical_cdf
 from fig4_gue_unsatisfied_height import make_reference_state
 
 RESULTS_DIR = os.path.join(ROOT, "results")
-REDUCED_GUE_COUNT = 20
+SOURCE_GUE_COUNT = 20
+REDUCED_GUE_COUNT = 10
 GUE_CLAIM_MULTIPLIER = 5.0
 GUE_CLAIM_MIN = 10.0
 GUE_CLAIM_MAX = 20.0
@@ -79,6 +80,41 @@ def select_gues(adjusted_gues, serving_bs_ids):
     return selected
 
 
+def select_gues_from_claim_report(adjusted_gues, serving_bs_ids):
+    """Retain ten users from the previous twenty-user claim report.
+
+    Every other entry is kept, and its recorded claim is used verbatim. This
+    prevents the reduction from recalculating or rescaling any GUE claim.
+    """
+    with open(OUTPUT_JSON, "r", encoding="utf-8") as handle:
+        report = json.load(handle)
+    report_claims = report.get("gue_claims_by_bs", {})
+    selected = {}
+    claim_overrides = {}
+    users_by_id = {int(gue.ID): gue for gue in adjusted_gues}
+
+    for bs_id in serving_bs_ids:
+        rows = report_claims.get(str(bs_id), [])
+        if len(rows) == SOURCE_GUE_COUNT:
+            rows = rows[::2]
+        elif len(rows) != REDUCED_GUE_COUNT:
+            raise RuntimeError(
+                f"Claim report for BS {bs_id} has {len(rows)} entries; "
+                f"expected {SOURCE_GUE_COUNT} or {REDUCED_GUE_COUNT}."
+            )
+        selected[bs_id] = []
+        for row in rows:
+            gue_id = int(row["id"])
+            if gue_id not in users_by_id:
+                raise RuntimeError(
+                    f"GUE {gue_id} from the claim report is not in the "
+                    "recreated simulation."
+                )
+            selected[bs_id].append(users_by_id[gue_id])
+            claim_overrides[gue_id] = float(row["claim_prbs"])
+    return selected, claim_overrides
+
+
 def water_filling_allocation(claims, is_uav, available_prbs):
     """Return the water-filling allocation used in main.py's fig4 code."""
     claims = np.asarray(claims, dtype=float)
@@ -113,7 +149,14 @@ def water_filling_allocation(claims, is_uav, available_prbs):
     return allocation
 
 
-def simulate_pool(umac, uavs, selected_gues, serving_bs_ids, corridor_id):
+def simulate_pool(
+    umac,
+    uavs,
+    selected_gues,
+    serving_bs_ids,
+    corridor_id,
+    claim_overrides=None,
+):
     """Generate per-serving-BS GUE and corridor UAV water-filling samples."""
     uavs_by_bs = {
         bs_id: [
@@ -134,12 +177,18 @@ def simulate_pool(umac, uavs, selected_gues, serving_bs_ids, corridor_id):
         umac._register_geometry(user)
 
     user_index = {id(user): i for i, user in enumerate(pool_users)}
+    claim_overrides = claim_overrides or {}
     base_claims = {
-        id(gue): float(np.clip(
-            max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
-            GUE_CLAIM_MIN,
-            GUE_CLAIM_MAX,
-        ))
+        id(gue): float(
+            claim_overrides.get(
+                int(gue.ID),
+                np.clip(
+                    max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
+                    GUE_CLAIM_MIN,
+                    GUE_CLAIM_MAX,
+                ),
+            )
+        )
         for bs_id in serving_bs_ids
         for gue in selected_gues[bs_id]
     }
@@ -273,13 +322,28 @@ def main():
     serving_c1 = state["serving_c1"]
     serving_c2 = state["serving_c2"]
 
-    selected_c1 = select_gues(adjusted_gues, serving_c1)
-    selected_c2 = select_gues(adjusted_gues, serving_c2)
+    selected_c1, claim_overrides_c1 = select_gues_from_claim_report(
+        adjusted_gues, serving_c1
+    )
+    selected_c2, claim_overrides_c2 = select_gues_from_claim_report(
+        adjusted_gues, serving_c2
+    )
+    claim_overrides = {**claim_overrides_c1, **claim_overrides_c2}
     rates_c1 = simulate_pool(
-        umac, uavs, selected_c1, serving_c1, corridor_id=0
+        umac,
+        uavs,
+        selected_c1,
+        serving_c1,
+        corridor_id=0,
+        claim_overrides=claim_overrides,
     )
     rates_c2 = simulate_pool(
-        umac, uavs, selected_c2, serving_c2, corridor_id=1
+        umac,
+        uavs,
+        selected_c2,
+        serving_c2,
+        corridor_id=1,
+        claim_overrides=claim_overrides,
     )
 
     rates = {**rates_c1, **rates_c2}
@@ -288,11 +352,7 @@ def main():
         str(bs_id): [
             {
                 "id": int(gue.ID),
-                "claim_prbs": float(np.clip(
-                    max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
-                    GUE_CLAIM_MIN,
-                    GUE_CLAIM_MAX,
-                )),
+                "claim_prbs": float(claim_overrides[int(gue.ID)]),
             }
             for gue in selected_all[bs_id]
         ]
@@ -308,10 +368,12 @@ def main():
         "reference_corridor1_height_m": REFERENCE_C1_HEIGHT_M,
         "serving_bs_corridor_1": [int(bs_id) for bs_id in serving_c1],
         "serving_bs_corridor_2": [int(bs_id) for bs_id in serving_c2],
+        "source_gues_per_serving_bs": SOURCE_GUE_COUNT,
         "gues_per_serving_bs": REDUCED_GUE_COUNT,
-        "gue_claim_multiplier": GUE_CLAIM_MULTIPLIER,
+        "gue_claim_multiplier_in_source_report": GUE_CLAIM_MULTIPLIER,
         "gue_claim_range_prbs": [GUE_CLAIM_MIN, GUE_CLAIM_MAX],
-        "gue_claim_policy": "clip(5 * original GUE claim, 10, 20)",
+        "gue_claim_policy": "reuse every other claim from the previous 20-GUE JSON report without rescaling",
+        "gue_selection_policy": "retain entries 1, 3, 5, ..., 19 from the previous report",
         "gue_claims_by_bs": gue_claims_by_bs,
         "monte_carlo_realizations": N_REALIZATIONS,
         "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
