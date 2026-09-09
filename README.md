@@ -31,6 +31,8 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 | `fig4_throughput_cdf.png` | **Multi-BS Serving Corridors Throughput CDF**: Monte-Carlo CDF (1,000 realizations) considering all serving BSs pooled ($N_b = \sum N_b, F_b = \sum c_i$) for Corridor 1 and Corridor 2 separately; x-axis capped at 100 Mbps. |
 | `fig4_water_filling_all_cells_cdf.png` | **Water-filling CDF, all cells**: Per-cell water-filling over the full 57-cell network (ground-serving and corridor-serving GUEs, plus corridor UAVs). |
 | `fig4_water_filling_site6_claims_cdf.png` | **Water-filling CDF from fig5 claims**: Empirical CDF of the 6 GUEs + 4 UAVs on serving Site 6 using the same hardcoded claims and water-filling allocation as `fig5_waterfall_prb_allocation`. |
+| `fig4_gue_unsatisfied_vs_corridor1_height.png` | **Aggregated GUE claim-stress height sweep**: One bar for each Corridor 1 height (25, 50, 100, and 150 m), with the complete deployment and Algorithm 3 simulation rerun separately at each height. Unsatisfied GUEs and total GUEs are pooled across all Corridor-1 serving BSs before calculating the percentage. The experiment uses 10 GUEs per BS and multiplies their claims by 5. |
+| `fig4_water_filling_reduced_gue_claims_cdf.png` | **Reduced-GUE bounded-claim CDF**: Four-curve water-filling throughput CDF with 10 GUEs per serving BS. Corridor 1 uses five GUEs at 15 PRBs, 25 GUEs at 5 PRBs, and equal C1 UAV caps so combined C1 claims stay within 275 PRBs; Corridor 2 retains every other claim from the previous 20-GUE JSON report. GUE curves are solid and UAV curves are dashed. |
 | `fig5_prb_allocation.png` | **Per-cell PRB Allocation**: Claims vs. allocated vs. equal split on a representative cell. |
 | `fig6_baseline_vs_optimized.png` | **Macro KPIs**: Baseline ($\theta = 0^\circ$) vs. Proposed Algorithm ($\theta^*$). |
 | `fig7_uav_unsatisfied_vs_delay.png` | **3D Bar Plot**: % Unsatisfied UAVs across delay deadlines ($D_{\text{cell}} \in [5, 200]\text{ ms}$) on the X-axis, serving sites on the Y-axis, and % unsatisfied on the Z-axis. |
@@ -46,6 +48,14 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 python3 -m venv /home/user/venv
 /home/user/venv/bin/pip install numpy matplotlib
 /home/user/venv/bin/python main.py
+
+# Generate the Corridor-1 GUE claim-stress height sweep
+/home/user/venv/bin/python analysis/fig4_gue_unsatisfied_height.py
+
+# Generate the reduced-GUE / increased-claim water-filling CDF
+/home/user/venv/bin/python analysis/fig4_water_filling_reduced_gue_claims_cdf.py
 ```
 
-All figures and `summary.json` are generated in the `results/` directory.
+All figures and `summary.json` are generated in the `results/` directory. The
+height-sweep script writes the PNG/EPS figure and a JSON report containing the
+experiment assumptions and values.
