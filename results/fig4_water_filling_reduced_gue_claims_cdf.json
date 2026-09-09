@@ -13,26 +13,21 @@
   "gue_claim_multiplier": 5.0,
   "monte_carlo_realizations": 1000,
   "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
+  "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
   "outputs": [
     "results/fig4_water_filling_reduced_gue_claims_cdf.png",
     "results/fig4_water_filling_reduced_gue_claims_cdf.eps"
   ],
   "sample_counts": {
-    "C1 BS 3 GUEs": 20000,
-    "C1 BS 34 GUEs": 20000,
-    "C1 BS 38 GUEs": 20000,
+    "Corridor 1 GUEs": 60000,
     "Corridor 1 UAVs": 5000,
-    "C2 BS 3 GUEs": 20000,
-    "C2 BS 47 GUEs": 20000,
+    "Corridor 2 GUEs": 40000,
     "Corridor 2 UAVs": 10000
   },
   "mean_throughput_mbps": {
-    "C1 BS 3 GUEs": 0.5388618637874781,
-    "C1 BS 34 GUEs": 0.19590056233674746,
-    "C1 BS 38 GUEs": 0.17751812491417182,
+    "Corridor 1 GUEs": 0.3040935170127992,
     "Corridor 1 UAVs": 20.138590093760527,
-    "C2 BS 3 GUEs": 1.143907473210071,
-    "C2 BS 47 GUEs": 2.5234956448092087,
+    "Corridor 2 GUEs": 1.8337015590096397,
     "Corridor 2 UAVs": 35.264913964721096
   }
 }

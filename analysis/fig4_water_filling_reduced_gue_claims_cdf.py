@@ -6,8 +6,9 @@ usual 50 (the Corridor-2-only serving BS is also reduced to 20), and every
 retained GUE claim is multiplied by five.  Water-filling is then evaluated
 with the same 1,000 Monte-Carlo channel realizations as fig4_water_filling_cdf.
 
-The figure has no title.  It retains the CDF style of fig4 while splitting the
-GUE curves by serving BS and retaining one UAV curve per corridor.
+The figure has no title.  It retains the CDF style of fig4 and pools all
+serving-BS GUE samples within each corridor, leaving four curves total: one
+GUE and one UAV curve for each corridor.
 """
 from __future__ import annotations
 
@@ -198,37 +199,43 @@ def simulate_pool(umac, uavs, selected_gues, serving_bs_ids, corridor_id):
     return rates
 
 
-def plot_cdf(rates, serving_c1, serving_c2):
-    """Create a title-free CDF with one GUE curve per serving BS."""
+def pool_corridor_rates(rates, serving_bs_ids, corridor_id):
+    """Pool GUE throughput samples across all serving BSs in one corridor."""
+    gue_samples = []
+    for bs_id in serving_bs_ids:
+        gue_samples.extend(rates[f"C{corridor_id + 1} BS {bs_id} GUEs"])
+    return {
+        f"Corridor {corridor_id + 1} GUEs": gue_samples,
+        f"Corridor {corridor_id + 1} UAVs": rates[
+            f"Corridor {corridor_id + 1} UAVs"
+        ],
+    }
+
+
+def plot_cdf(pooled_rates):
+    """Create a title-free four-curve CDF."""
     fig, ax = plt.subplots(figsize=(10.5, 6.8))
-    c1_colors = ["navy", "royalblue", "deepskyblue"]
-    c2_colors = ["darkgreen", "forestgreen", "limegreen"]
-
-    for color, bs_id in zip(c1_colors, serving_c1):
-        key = f"C1 BS {bs_id} GUEs"
-        x, y = empirical_cdf(rates[key])
-        ax.plot(
-            x, y, color=color, linestyle="-", linewidth=2.1,
-            label=f"C1 BS {bs_id} GUEs",
-        )
-    for color, bs_id in zip(c2_colors, serving_c2):
-        key = f"C2 BS {bs_id} GUEs"
-        x, y = empirical_cdf(rates[key])
-        ax.plot(
-            x, y, color=color, linestyle="-", linewidth=2.1,
-            label=f"C2 BS {bs_id} GUEs",
-        )
-
-    x, y = empirical_cdf(rates["Corridor 1 UAVs"])
-    ax.plot(
-        x, y, color="darkorchid", linestyle="--", linewidth=2.2,
-        label=f"Corridor 1 UAVs ($R_{{min}}^u={UAV_CORRIDOR_MIN_RATES[0]/1e6:.0f}$ Mbps)",
-    )
-    x, y = empirical_cdf(rates["Corridor 2 UAVs"])
-    ax.plot(
-        x, y, color="darkorange", linestyle="--", linewidth=2.2,
-        label=f"Corridor 2 UAVs ($R_{{min}}^u={UAV_CORRIDOR_MIN_RATES[1]/1e6:.0f}$ Mbps)",
-    )
+    curve_styles = [
+        (
+            "Corridor 1 GUEs",
+            dict(color="navy", linestyle="-", linewidth=2.2),
+        ),
+        (
+            "Corridor 1 UAVs",
+            dict(color="darkorchid", linestyle="--", linewidth=2.2),
+        ),
+        (
+            "Corridor 2 GUEs",
+            dict(color="forestgreen", linestyle="-", linewidth=2.2),
+        ),
+        (
+            "Corridor 2 UAVs",
+            dict(color="darkorange", linestyle="--", linewidth=2.2),
+        ),
+    ]
+    for key, style in curve_styles:
+        x, y = empirical_cdf(pooled_rates[key])
+        ax.plot(x, y, label=key, **style)
 
     ax.set_xlim(0, 50)
     ax.set_ylim(0, 1)
@@ -260,7 +267,11 @@ def main():
     )
 
     rates = {**rates_c1, **rates_c2}
-    plot_cdf(rates, serving_c1, serving_c2)
+    pooled_rates = {
+        **pool_corridor_rates(rates_c1, serving_c1, corridor_id=0),
+        **pool_corridor_rates(rates_c2, serving_c2, corridor_id=1),
+    }
+    plot_cdf(pooled_rates)
 
     report = {
         "reference_corridor1_height_m": REFERENCE_C1_HEIGHT_M,
@@ -270,13 +281,14 @@ def main():
         "gue_claim_multiplier": GUE_CLAIM_MULTIPLIER,
         "monte_carlo_realizations": N_REALIZATIONS,
         "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
+        "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
             os.path.relpath(OUTPUT_EPS, ROOT),
         ],
-        "sample_counts": {key: len(values) for key, values in rates.items()},
+        "sample_counts": {key: len(values) for key, values in pooled_rates.items()},
         "mean_throughput_mbps": {
-            key: float(np.mean(values)) for key, values in rates.items()
+            key: float(np.mean(values)) for key, values in pooled_rates.items()
         },
     }
     with open(OUTPUT_JSON, "w", encoding="utf-8") as handle:
