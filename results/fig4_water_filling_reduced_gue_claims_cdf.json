@@ -11,6 +11,341 @@
   ],
   "gues_per_serving_bs": 20,
   "gue_claim_multiplier": 5.0,
+  "gue_claim_range_prbs": [
+    10.0,
+    20.0
+  ],
+  "gue_claim_policy": "clip(5 * original GUE claim, 10, 20)",
+  "gue_claims_by_bs": {
+    "3": [
+      {
+        "id": 151,
+        "claim_prbs": 15.107465559441188
+      },
+      {
+        "id": 154,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 156,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 159,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 161,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 164,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 166,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 169,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 172,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 174,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 177,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 179,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 182,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 185,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 187,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 190,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 192,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 195,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 197,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 200,
+        "claim_prbs": 10.0
+      }
+    ],
+    "47": [
+      {
+        "id": 2351,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2352,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2354,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2355,
+        "claim_prbs": 19.42486901868238
+      },
+      {
+        "id": 2356,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2357,
+        "claim_prbs": 19.97305733264888
+      },
+      {
+        "id": 2359,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2360,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2361,
+        "claim_prbs": 10.743572309710798
+      },
+      {
+        "id": 2362,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2364,
+        "claim_prbs": 13.636677181380222
+      },
+      {
+        "id": 2365,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2366,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2367,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 2369,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2370,
+        "claim_prbs": 19.951009022349872
+      },
+      {
+        "id": 2371,
+        "claim_prbs": 16.265064654086856
+      },
+      {
+        "id": 2372,
+        "claim_prbs": 13.597225662825212
+      },
+      {
+        "id": 2374,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 2375,
+        "claim_prbs": 14.36826511660765
+      }
+    ],
+    "34": [
+      {
+        "id": 1701,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1704,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1706,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1709,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1711,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1714,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1716,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1719,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1722,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1724,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1727,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1729,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1732,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1735,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1737,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1740,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1742,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1745,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1747,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1750,
+        "claim_prbs": 10.0
+      }
+    ],
+    "38": [
+      {
+        "id": 1901,
+        "claim_prbs": 10.45559822919714
+      },
+      {
+        "id": 1904,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1906,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1909,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1911,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 1914,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1916,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1919,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1922,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1924,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1927,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1929,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1932,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1935,
+        "claim_prbs": 16.063378299792735
+      },
+      {
+        "id": 1937,
+        "claim_prbs": 20.0
+      },
+      {
+        "id": 1940,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1942,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1945,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1947,
+        "claim_prbs": 10.0
+      },
+      {
+        "id": 1950,
+        "claim_prbs": 10.0
+      }
+    ]
+  },
   "monte_carlo_realizations": 1000,
   "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
@@ -25,9 +360,9 @@
     "Corridor 2 UAVs": 10000
   },
   "mean_throughput_mbps": {
-    "Corridor 1 GUEs": 0.3040935170127992,
+    "Corridor 1 GUEs": 0.5164896045512319,
     "Corridor 1 UAVs": 20.138590093760527,
-    "Corridor 2 GUEs": 1.8337015590096397,
+    "Corridor 2 GUEs": 1.7571548469781362,
     "Corridor 2 UAVs": 35.264913964721096
   }
 }

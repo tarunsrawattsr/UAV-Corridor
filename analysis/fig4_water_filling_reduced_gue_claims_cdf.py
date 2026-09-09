@@ -2,9 +2,10 @@
 
 The reference Algorithm 3 simulation is run once at the reference Corridor-1
 height of 150 m.  Each serving BS contributes 20 selected GUEs instead of its
-usual 50 (the Corridor-2-only serving BS is also reduced to 20), and every
-retained GUE claim is multiplied by five.  Water-filling is then evaluated
-with the same 1,000 Monte-Carlo channel realizations as fig4_water_filling_cdf.
+usual 50 (the Corridor-2-only serving BS is also reduced to 20).  Every
+retained GUE claim is first multiplied by five and then clipped to the range
+10--20 PRBs.  Water-filling is then evaluated with the same 1,000 Monte-Carlo
+channel realizations as fig4_water_filling_cdf.
 
 The figure has no title.  It retains the CDF style of fig4 and pools all
 serving-BS GUE samples within each corridor, leaving four curves total: one
@@ -42,6 +43,8 @@ from fig4_gue_unsatisfied_height import make_reference_state
 RESULTS_DIR = os.path.join(ROOT, "results")
 REDUCED_GUE_COUNT = 20
 GUE_CLAIM_MULTIPLIER = 5.0
+GUE_CLAIM_MIN = 10.0
+GUE_CLAIM_MAX = 20.0
 N_REALIZATIONS = 1000
 REFERENCE_C1_HEIGHT_M = 150.0
 
@@ -132,7 +135,11 @@ def simulate_pool(umac, uavs, selected_gues, serving_bs_ids, corridor_id):
 
     user_index = {id(user): i for i, user in enumerate(pool_users)}
     base_claims = {
-        id(gue): max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER
+        id(gue): float(np.clip(
+            max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
+            GUE_CLAIM_MIN,
+            GUE_CLAIM_MAX,
+        ))
         for bs_id in serving_bs_ids
         for gue in selected_gues[bs_id]
     }
@@ -276,6 +283,21 @@ def main():
     )
 
     rates = {**rates_c1, **rates_c2}
+    selected_all = {**selected_c2, **selected_c1}
+    gue_claims_by_bs = {
+        str(bs_id): [
+            {
+                "id": int(gue.ID),
+                "claim_prbs": float(np.clip(
+                    max(float(gue.claim), 0.0) * GUE_CLAIM_MULTIPLIER,
+                    GUE_CLAIM_MIN,
+                    GUE_CLAIM_MAX,
+                )),
+            }
+            for gue in selected_all[bs_id]
+        ]
+        for bs_id in selected_all
+    }
     pooled_rates = {
         **pool_corridor_rates(rates_c1, serving_c1, corridor_id=0),
         **pool_corridor_rates(rates_c2, serving_c2, corridor_id=1),
@@ -288,6 +310,9 @@ def main():
         "serving_bs_corridor_2": [int(bs_id) for bs_id in serving_c2],
         "gues_per_serving_bs": REDUCED_GUE_COUNT,
         "gue_claim_multiplier": GUE_CLAIM_MULTIPLIER,
+        "gue_claim_range_prbs": [GUE_CLAIM_MIN, GUE_CLAIM_MAX],
+        "gue_claim_policy": "clip(5 * original GUE claim, 10, 20)",
+        "gue_claims_by_bs": gue_claims_by_bs,
         "monte_carlo_realizations": N_REALIZATIONS,
         "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
