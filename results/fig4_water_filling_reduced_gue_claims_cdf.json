@@ -371,10 +371,16 @@
     1901
   ],
   "corridor_1_gue_claim_total_prbs": 200.0,
-  "corridor_1_uav_claim_policy": "equal per-UAV cap from the residual C1 budget",
+  "corridor_1_uav_claim_policy": "15-PRB maximum, also bounded by the residual C1 budget",
   "corridor_1_uav_count": 5,
   "corridor_1_uav_claim_cap_prbs": 15.0,
   "corridor_1_max_combined_claim_prbs": 275.0,
+  "corridor_2_uav_claim_policy": "25-PRB maximum per UAV",
+  "corridor_2_uav_claim_cap_prbs": 25.0,
+  "uav_max_claim_prbs_by_corridor": {
+    "1": 15.0,
+    "2": 25.0
+  },
   "monte_carlo_realizations": 1000,
   "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
@@ -391,7 +397,7 @@
   "mean_throughput_mbps": {
     "Corridor 1 GUEs": 1.011707001964492,
     "Corridor 1 UAVs": 4.06646765997136,
-    "Corridor 2 GUEs": 3.037164090486545,
-    "Corridor 2 UAVs": 35.262556645392664
+    "Corridor 2 GUEs": 1.6727064069883901,
+    "Corridor 2 UAVs": 12.98318339575863
   }
 }

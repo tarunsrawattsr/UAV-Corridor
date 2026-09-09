@@ -4,10 +4,10 @@ The reference Algorithm 3 simulation is run once at the reference Corridor-1
 height of 150 m.  Each serving BS contributes 10 retained GUEs.  Corridor-2
 claims remain copied from the previous JSON report.  For Corridor 1, a
 bounded-claim scenario is used: five retained GUEs receive 15 PRBs, the other
-25 receive 5 PRBs, and each of the five C1 UAV requests is capped at the same
-15-PRB residual share.  Therefore the combined C1 GUE and UAV claim is at
-most 275 PRBs per realization.  Water-filling is then evaluated with the same
-1,000 Monte-Carlo channel realizations as fig4_water_filling_cdf.
+25 receive 5 PRBs.  C1 UAV requests are capped at 15 PRBs and C2 UAV
+requests are capped at 25 PRBs; the C1 cap also keeps the combined C1 GUE and
+UAV claim at most 275 PRBs per realization.  Water-filling is then evaluated
+with the same 1,000 Monte-Carlo channel realizations as fig4_water_filling_cdf.
 
 The figure has no title.  It retains the CDF style of fig4 and pools all
 serving-BS GUE samples within each corridor, leaving four curves total: one
@@ -53,6 +53,7 @@ C1_TOTAL_CLAIM_BUDGET = 275.0
 C1_HIGH_GUE_COUNT = 5
 C1_HIGH_GUE_CLAIM = 15.0
 C1_OTHER_GUE_CLAIM = 5.0
+UAV_MAX_CLAIM_PRBS = {C1_CORRIDOR_ID: 15.0, 1: 25.0}
 N_REALIZATIONS = 1000
 REFERENCE_C1_HEIGHT_M = 150.0
 
@@ -244,6 +245,7 @@ def simulate_pool(
         for bs_id in serving_bs_ids
         for gue in selected_gues[bs_id]
     }
+    uav_claim_cap = UAV_MAX_CLAIM_PRBS.get(corridor_id)
     c1_uav_claim_cap = None
     if corridor_id == C1_CORRIDOR_ID:
         c1_gue_claim_total = float(sum(base_claims.values()))
@@ -260,6 +262,8 @@ def simulate_pool(
             / len(c1_uav_users)
             if c1_uav_users else 0.0
         )
+        # Enforce both the requested C1 maximum and the combined claim cap.
+        uav_claim_cap = min(uav_claim_cap, c1_uav_claim_cap)
     corridor_label = f"C{corridor_id + 1}"
     rates = {
         f"{corridor_label} BS {bs_id} GUEs": []
@@ -299,8 +303,8 @@ def simulate_pool(
                     UAV_CORRIDOR_MIN_RATES[corridor_id]
                     / (PRB_BANDWIDTH * max(eta[idx], 1.0e-3))
                 ))
-                if corridor_id == C1_CORRIDOR_ID:
-                    requested = min(requested, c1_uav_claim_cap)
+                if uav_claim_cap is not None:
+                    requested = min(requested, uav_claim_cap)
                 claims.append(float(max(requested, 0)))
                 is_uav.append(True)
 
@@ -487,10 +491,16 @@ def main():
         "corridor_1_claim_budget_prbs": C1_TOTAL_CLAIM_BUDGET,
         "corridor_1_high_claim_gue_ids": sorted(high_claim_c1_ids),
         "corridor_1_gue_claim_total_prbs": c1_gue_claim_total,
-        "corridor_1_uav_claim_policy": "equal per-UAV cap from the residual C1 budget",
+        "corridor_1_uav_claim_policy": "15-PRB maximum, also bounded by the residual C1 budget",
         "corridor_1_uav_count": c1_uav_count,
         "corridor_1_uav_claim_cap_prbs": c1_uav_claim_cap,
         "corridor_1_max_combined_claim_prbs": C1_TOTAL_CLAIM_BUDGET,
+        "corridor_2_uav_claim_policy": "25-PRB maximum per UAV",
+        "corridor_2_uav_claim_cap_prbs": UAV_MAX_CLAIM_PRBS[1],
+        "uav_max_claim_prbs_by_corridor": {
+            "1": UAV_MAX_CLAIM_PRBS[C1_CORRIDOR_ID],
+            "2": UAV_MAX_CLAIM_PRBS[1],
+        },
         "monte_carlo_realizations": N_REALIZATIONS,
         "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
