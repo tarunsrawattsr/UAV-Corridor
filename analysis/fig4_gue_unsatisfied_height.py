@@ -1,7 +1,9 @@
 """GUE claim-stress experiment for Corridor 1.
 
-This is a companion to ``fig4_water_filling_cdf``.  The reference deployment
-and Algorithm 3 state are recreated first.  For each Corridor-1 serving BS,
+This is a companion to ``fig4_water_filling_cdf``.  For every tested
+Corridor-1 height, the deployment, channels, associations, Algorithm 3 state,
+and Monte-Carlo evaluation are recreated from the same random seeds. For each
+Corridor-1 serving BS,
 only ten of its fifty adjusted GUEs are retained and each retained GUE claim
 is multiplied by five.  The fixed per-cell 275-PRB budget is then allocated
 with the same water-filling / Talmudic allocation rules used by the model.
@@ -69,6 +71,11 @@ GUE_CLAIM_MULTIPLIER = 5.0             # stress each retained GUE claim
 N_REALIZATIONS = 1000                  # same Monte-Carlo count as fig4
 C1_CORRIDOR_ID = 0
 
+# Saved before any simulation draws. Each height case starts from these same
+# streams so the height comparison is paired and reproducible.
+_INITIAL_CONFIG_RNG_STATE = copy.deepcopy(rng.bit_generator.state)
+_INITIAL_UMAC_RNG_STATE = copy.deepcopy(UMacro.rng.bit_generator.state)
+
 OUTPUT_PNG = os.path.join(
     RESULTS_DIR, "fig4_gue_unsatisfied_vs_corridor1_height.png"
 )
@@ -80,7 +87,7 @@ OUTPUT_JSON = os.path.join(
 )
 
 
-def build_network(gue_coords, uav_coords):
+def build_network(gue_coords, uav_coords, c1_height):
     """Build the same 57-BS deployment used by main.py."""
     umac = UMacro()
     model = Model(model=umac)
@@ -89,7 +96,7 @@ def build_network(gue_coords, uav_coords):
         umac.addstation(BaseStation(location=loc[:2], id=i, phi=loc[2]))
 
     c1 = UAVcorridor(
-        height=150.0,
+        height=float(c1_height),
         coord=list(UAV_corridors[0]),
         corridorID=0,
         minthroughput=UAV_CORRIDOR_MIN_RATES[0],
@@ -126,11 +133,16 @@ def refresh_state(umac, model):
         prballocation(bs=bs, model=umac, network=model)
 
 
-def make_reference_state():
-    """Recreate main.py through the post-Algorithm-3 adjusted-GUE state."""
+def make_reference_state(c1_height):
+    """Run main.py's setup and Algorithm 3 for one C1 height."""
+    rng.bit_generator.state = copy.deepcopy(_INITIAL_CONFIG_RNG_STATE)
+    UMacro.rng.bit_generator.state = copy.deepcopy(_INITIAL_UMAC_RNG_STATE)
+
     gue_coords = sample_gue_coords()
     uav_coords = sample_uav_coords()
-    umac, model, _, uavs, c1, c2 = build_network(gue_coords, uav_coords)
+    umac, model, _, uavs, c1, c2 = build_network(
+        gue_coords, uav_coords, c1_height
+    )
 
     # Baseline and Algorithm 3 setup, matching main.py.
     umac.refresh_channels()
@@ -267,10 +279,9 @@ def allocate_fixed_budget(claims, weights, is_uav, available_prbs):
     )
 
 
-def run_height_sweep(state):
+def run_single_height(state):
+    """Run the claim-stress Monte Carlo for one already simulated height."""
     umac = state["umac"]
-    model = state["model"]
-    c1 = state["c1"]
     uavs = state["uavs"]
     serving_c1 = state["serving_c1"]
     adjusted_gues = state["adjusted_gues"]
@@ -309,9 +320,9 @@ def run_height_sweep(state):
         for bs_id in serving_c1
     }
 
-    # Claims are increased from the post-Algorithm-3 reference claims.  Keep
-    # them fixed during the height sweep so that height affects the channel
-    # and UAV demand rather than changing the configured GUE stress itself.
+    # Claims are increased from the post-Algorithm-3 reference claims. Keep
+    # them fixed during the Monte Carlo loop so that height affects the
+    # channel and UAV demand rather than changing the GUE stress itself.
     base_claims = {
         bs_id: np.asarray(
             [max(float(gue.claim), 0.0) for gue in selected_gues[bs_id]],
@@ -320,106 +331,123 @@ def run_height_sweep(state):
         for bs_id in serving_c1
     }
 
-    # All height cases use identical random channel draws by restoring this
-    # state before each case; only Corridor-1 geometry changes.
-    sweep_rng_state = copy.deepcopy(umac.rng.bit_generator.state)
-    result = np.zeros((len(CORRIDOR1_HEIGHTS_M), len(serving_c1)))
-    mean_total_claim = np.zeros_like(result)
-    aggregate_unsatisfied_pct = []
-    aggregate_unsatisfied_count = []
-    aggregate_gue_count = []
+    # The state was freshly simulated for this height, so its subsequent
+    # channel draws are independent of the other height cases.
+    failures = {bs_id: 0 for bs_id in serving_c1}
+    gue_trials = {bs_id: 0 for bs_id in serving_c1}
+    claim_sums = {bs_id: [] for bs_id in serving_c1}
+    n_bs = len(umac.basestations)
 
-    for height_idx, height_m in enumerate(CORRIDOR1_HEIGHTS_M):
-        c1._height = float(height_m)
-        for uav in c1.users:
-            uav._geom = None
-        umac.rng.bit_generator.state = copy.deepcopy(sweep_rng_state)
+    # Match the user ordering used by fig4_water_filling_cdf: UAVs first,
+    # then GUEs grouped by serving BS.
+    pool_users = [
+        uav for bs_id in serving_c1 for uav in uavs_by_bs[bs_id]
+    ] + [
+        gue for bs_id in serving_c1 for gue in selected_gues[bs_id]
+    ]
+    user_index = {id(user): i for i, user in enumerate(pool_users)}
 
-        failures = {bs_id: 0 for bs_id in serving_c1}
-        gue_trials = {bs_id: 0 for bs_id in serving_c1}
-        claim_sums = {bs_id: [] for bs_id in serving_c1}
-        n_bs = len(umac.basestations)
+    for _ in range(N_REALIZATIONS):
+        for user in pool_users:
+            if user.usertype == "GroundUser":
+                shadow = umac.rng.normal(0.0, GUE_SHADOW_STD, n_bs)
+                fading = umac.rng.exponential(1.0, n_bs)
+            else:
+                shadow = umac.rng.normal(0.0, UAV_SHADOW_STD, n_bs)
+                fading = np.ones(n_bs)
+            user._channel = {"shadow": shadow, "fade": fading}
 
-        # Match the user ordering used by fig4_water_filling_cdf: UAVs first,
-        # then GUEs grouped by serving BS.
-        pool_users = [
-            uav for bs_id in serving_c1 for uav in uavs_by_bs[bs_id]
-        ] + [
-            gue for bs_id in serving_c1 for gue in selected_gues[bs_id]
-        ]
+        sinr_db = np.asarray([
+            float(umac.sinr_for_serving(
+                [user], user.associated_with
+            )[0])
+            for user in pool_users
+        ])
+        eta = np.log2(1.0 + 10.0 ** (sinr_db / 10.0))
 
-        user_index = {id(user): i for i, user in enumerate(pool_users)}
-        for _ in range(N_REALIZATIONS):
-            for user in pool_users:
-                if user.usertype == "GroundUser":
-                    shadow = umac.rng.normal(0.0, GUE_SHADOW_STD, n_bs)
-                    fading = umac.rng.exponential(1.0, n_bs)
-                else:
-                    shadow = umac.rng.normal(0.0, UAV_SHADOW_STD, n_bs)
-                    fading = np.ones(n_bs)
-                user._channel = {"shadow": shadow, "fade": fading}
+        for bs_id in serving_c1:
+            bs_gues = selected_gues[bs_id]
+            bs_uavs = uavs_by_bs[bs_id]
+            claims = list(base_claims[bs_id] * GUE_CLAIM_MULTIPLIER)
+            weights = [gue.priority for gue in bs_gues]
+            is_uav = [False] * len(bs_gues)
 
-            sinr_db = np.asarray([
-                float(umac.sinr_for_serving(
-                    [user], user.associated_with
-                )[0])
-                for user in pool_users
-            ])
-            eta = np.log2(1.0 + 10.0 ** (sinr_db / 10.0))
+            for uav in bs_uavs:
+                idx = user_index[id(uav)]
+                requested = int(np.ceil(
+                    UAV_CORRIDOR_MIN_RATES[C1_CORRIDOR_ID]
+                    / (PRB_BANDWIDTH * max(eta[idx], 1.0e-3))
+                ))
+                # Deliberately match fig4_water_filling_cdf: no
+                # UAV_MAX_PRBS clipping in this local claim calculation.
+                claims.append(float(max(requested, 0)))
+                weights.append(uav.priority)
+                is_uav.append(True)
 
-            for bs_id in serving_c1:
-                bs_gues = selected_gues[bs_id]
-                bs_uavs = uavs_by_bs[bs_id]
-                claims = list(
-                    base_claims[bs_id] * GUE_CLAIM_MULTIPLIER
-                )
-                weights = [gue.priority for gue in bs_gues]
-                is_uav = [False] * len(bs_gues)
-
-                for uav in bs_uavs:
-                    idx = user_index[id(uav)]
-                    requested = int(np.ceil(
-                        UAV_CORRIDOR_MIN_RATES[C1_CORRIDOR_ID]
-                        / (PRB_BANDWIDTH * max(eta[idx], 1.0e-3))
-                    ))
-                    # Deliberately match fig4_water_filling_cdf: no
-                    # UAV_MAX_PRBS clipping in this local claim calculation.
-                    claims.append(float(max(requested, 0)))
-                    weights.append(uav.priority)
-                    is_uav.append(True)
-
-                allocation = allocate_fixed_budget(
-                    claims, weights, is_uav, PRB_COUNT
-                )
-                gue_count = len(bs_gues)
-                unsatisfied = np.asarray(allocation[:gue_count]) + 1.0e-9 < np.asarray(claims[:gue_count])
-                failures[bs_id] += int(np.sum(unsatisfied))
-                gue_trials[bs_id] += gue_count
-                claim_sums[bs_id].append(float(np.sum(claims)))
-
-        for bs_idx, bs_id in enumerate(serving_c1):
-            result[height_idx, bs_idx] = (
-                100.0 * failures[bs_id] / gue_trials[bs_id]
+            allocation = allocate_fixed_budget(
+                claims, weights, is_uav, PRB_COUNT
             )
-            mean_total_claim[height_idx, bs_idx] = float(
-                np.mean(claim_sums[bs_id])
+            gue_count = len(bs_gues)
+            unsatisfied = (
+                np.asarray(allocation[:gue_count]) + 1.0e-9
+                < np.asarray(claims[:gue_count])
             )
+            failures[bs_id] += int(np.sum(unsatisfied))
+            gue_trials[bs_id] += gue_count
+            claim_sums[bs_id].append(float(np.sum(claims)))
 
-        total_failures = int(sum(failures.values()))
-        total_gues = int(sum(gue_trials.values()))
-        aggregate_unsatisfied_count.append(total_failures)
-        aggregate_gue_count.append(total_gues)
-        aggregate_unsatisfied_pct.append(100.0 * total_failures / total_gues)
+    per_bs_pct = {
+        int(bs_id): 100.0 * failures[bs_id] / gue_trials[bs_id]
+        for bs_id in serving_c1
+    }
+    mean_claims = {
+        int(bs_id): float(np.mean(claim_sums[bs_id]))
+        for bs_id in serving_c1
+    }
+    total_failures = int(sum(failures.values()))
+    total_gues = int(sum(gue_trials.values()))
+    aggregate_pct = 100.0 * total_failures / total_gues
 
-    return (
-        result,
-        mean_total_claim,
-        serving_c1,
-        aggregate_unsatisfied_pct,
-        aggregate_unsatisfied_count,
-        aggregate_gue_count,
-    )
+    return {
+        "serving_bs": [int(bs_id) for bs_id in serving_c1],
+        "per_bs_unsatisfied_gue_pct": per_bs_pct,
+        "mean_total_claim_per_bs": mean_claims,
+        "total_unsatisfied_gues": total_failures,
+        "total_gues": total_gues,
+        "aggregate_unsatisfied_gue_pct": aggregate_pct,
+    }
 
+
+def run_height_sweep():
+    """Re-run deployment, channels, Algorithm 3, and CDF sampling per height."""
+    aggregate_pct = []
+    aggregate_failures = []
+    aggregate_gue_counts = []
+    cases = []
+
+    for height_m in CORRIDOR1_HEIGHTS_M:
+        print(f"\nRunning complete simulation for Corridor 1 height {height_m:.0f} m ...")
+        # make_reference_state resets both RNG streams, so every height starts
+        # from the same deployment/traffic realization and differs only in C1
+        # corridor height.
+        state = make_reference_state(height_m)
+        case = run_single_height(state)
+        cases.append(case)
+        aggregate_pct.append(case["aggregate_unsatisfied_gue_pct"])
+        aggregate_failures.append(case["total_unsatisfied_gues"])
+        aggregate_gue_counts.append(case["total_gues"])
+        print(
+            f"Serving BSs {case['serving_bs']}: "
+            f"{case['total_unsatisfied_gues']}/{case['total_gues']} "
+            f"unsatisfied GUEs = {case['aggregate_unsatisfied_gue_pct']:.2f}%"
+        )
+
+    return {
+        "aggregate_unsatisfied_pct": aggregate_pct,
+        "aggregate_unsatisfied_count": aggregate_failures,
+        "aggregate_gue_count": aggregate_gue_counts,
+        "cases": cases,
+    }
 
 def save_figure(aggregate_unsatisfied_pct):
     os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -449,31 +477,35 @@ def save_figure(aggregate_unsatisfied_pct):
 
 
 def main():
-    state = make_reference_state()
-    (
-        per_bs_matrix,
-        mean_claims,
-        serving_c1,
-        aggregate_unsatisfied_pct,
-        aggregate_unsatisfied_count,
-        aggregate_gue_count,
-    ) = run_height_sweep(state)
+    sweep = run_height_sweep()
+    aggregate_unsatisfied_pct = sweep["aggregate_unsatisfied_pct"]
     save_figure(aggregate_unsatisfied_pct)
 
+    cases = sweep["cases"]
     report = {
-        "serving_bs_corridor_1": [int(bs_id) for bs_id in serving_c1],
+        "serving_bs_corridor_1_by_height": {
+            str(height): case["serving_bs"]
+            for height, case in zip(CORRIDOR1_HEIGHTS_M, cases)
+        },
         "corridor1_heights_m": CORRIDOR1_HEIGHTS_M,
         "reference_gue_count_per_serving_bs": 50,
         "reduced_gue_count_per_serving_bs": REDUCED_GUE_COUNT,
         "gue_claim_multiplier": GUE_CLAIM_MULTIPLIER,
         "monte_carlo_realizations": N_REALIZATIONS,
+        "full_simulation_rerun_per_height": True,
         "unsatisfied_definition": "allocated GUE PRBs < increased GUE claim",
         "aggregation_definition": "100 * total unsatisfied GUEs across all C1 serving BSs / total GUEs across all C1 serving BSs",
-        "per_bs_unsatisfied_gue_pct": per_bs_matrix.tolist(),
-        "total_unsatisfied_gues": aggregate_unsatisfied_count,
-        "total_gues": aggregate_gue_count,
+        "per_bs_unsatisfied_gue_pct_by_height": {
+            str(height): case["per_bs_unsatisfied_gue_pct"]
+            for height, case in zip(CORRIDOR1_HEIGHTS_M, cases)
+        },
+        "mean_total_claim_per_bs_by_height": {
+            str(height): case["mean_total_claim_per_bs"]
+            for height, case in zip(CORRIDOR1_HEIGHTS_M, cases)
+        },
+        "total_unsatisfied_gues": sweep["aggregate_unsatisfied_count"],
+        "total_gues": sweep["aggregate_gue_count"],
         "aggregate_unsatisfied_gue_pct": aggregate_unsatisfied_pct,
-        "mean_total_claim_per_bs": mean_claims.tolist(),
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
             os.path.relpath(OUTPUT_EPS, ROOT),
@@ -482,11 +514,11 @@ def main():
     with open(OUTPUT_JSON, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
 
-    print("Serving Corridor-1 BSs:", serving_c1)
+    print("Aggregated Corridor-1 results:")
     for height, failed, total, percentage in zip(
         CORRIDOR1_HEIGHTS_M,
-        aggregate_unsatisfied_count,
-        aggregate_gue_count,
+        sweep["aggregate_unsatisfied_count"],
+        sweep["aggregate_gue_count"],
         aggregate_unsatisfied_pct,
     ):
         print(
