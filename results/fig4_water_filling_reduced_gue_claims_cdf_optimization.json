@@ -1,13 +1,13 @@
 {
   "objective": "geometric mean of the four mean throughputs",
   "search_realizations": 100,
-  "candidate_count": 36,
+  "candidate_count": 228,
   "seed": 20260910,
   "fixed_prbs_per_serving_bs": 275,
   "ranges": {
     "gue_per_serving_bs": [
       8,
-      8
+      15
     ],
     "gue_claim_prbs": [
       1,
@@ -120,6 +120,21 @@
       "Corridor 2 UAVs": 20.91191935389582
     },
     {
+      "objective_geomean_mbps": 6.5367939782336855,
+      "gue_count_c1": 8,
+      "gue_count_c2": 8,
+      "gue_claim_c1": 1,
+      "gue_claim_c2": 1,
+      "uav_cap_c1": 24,
+      "uav_cap_c2": 21,
+      "uav_count_c1": 7,
+      "uav_count_c2": 7,
+      "Corridor 1 GUEs": 2.5358669394821556,
+      "Corridor 1 UAVs": 12.968542685021685,
+      "Corridor 2 GUEs": 2.6548968772468906,
+      "Corridor 2 UAVs": 20.91191935389582
+    },
+    {
       "objective_geomean_mbps": 6.5184884693026275,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
@@ -165,34 +180,19 @@
       "Corridor 2 UAVs": 20.04313142899557
     },
     {
-      "objective_geomean_mbps": 6.505795338621212,
+      "objective_geomean_mbps": 6.516931502534626,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
       "gue_claim_c1": 1,
       "gue_claim_c2": 1,
       "uav_cap_c1": 23,
-      "uav_cap_c2": 21,
+      "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
       "Corridor 1 GUEs": 2.551910820125255,
       "Corridor 1 UAVs": 12.6442927546887,
-      "Corridor 2 GUEs": 2.6548968772468906,
-      "Corridor 2 UAVs": 20.91191935389582
-    },
-    {
-      "objective_geomean_mbps": 6.490973317164933,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 1,
-      "gue_claim_c2": 1,
-      "uav_cap_c1": 24,
-      "uav_cap_c2": 23,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.5358669394821556,
-      "Corridor 1 UAVs": 12.968542685021685,
-      "Corridor 2 GUEs": 2.396079596600872,
-      "Corridor 2 UAVs": 22.527884809969716
+      "Corridor 2 GUEs": 2.7889903717006588,
+      "Corridor 2 UAVs": 20.04313142899557
     }
   ]
 }
