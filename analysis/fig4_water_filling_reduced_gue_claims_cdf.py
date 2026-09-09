@@ -218,7 +218,7 @@ def plot_cdf(pooled_rates):
     curve_styles = [
         (
             "Corridor 1 GUEs",
-            dict(color="navy", linestyle="-", linewidth=2.2),
+            dict(color="darkorchid", linestyle="-", linewidth=2.2),
         ),
         (
             "Corridor 1 UAVs",
@@ -226,7 +226,7 @@ def plot_cdf(pooled_rates):
         ),
         (
             "Corridor 2 GUEs",
-            dict(color="forestgreen", linestyle="-", linewidth=2.2),
+            dict(color="darkorange", linestyle="-", linewidth=2.2),
         ),
         (
             "Corridor 2 UAVs",
@@ -242,7 +242,16 @@ def plot_cdf(pooled_rates):
     ax.set_xlabel("Throughput (Mbps)")
     ax.set_ylabel("CDF")
     ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=12, loc="lower right", ncol=2)
+    ax.legend(
+        fontsize=16,
+        loc="lower right",
+        ncol=2,
+        handlelength=3.0,
+        columnspacing=1.4,
+        labelspacing=0.8,
+        borderpad=0.8,
+        framealpha=0.95,
+    )
     fig.tight_layout()
     fig.savefig(OUTPUT_EPS, format="eps", dpi=300)
     fig.savefig(OUTPUT_PNG, dpi=150)
