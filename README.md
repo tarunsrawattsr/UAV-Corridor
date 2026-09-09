@@ -10,7 +10,7 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 
 | Parameter | Value / Description |
 |---|---|
-| **Cellular Deployment** | 19 Sites × 3 Sectors = **57 Base Stations** in a 2-tier hexagonal grid (ISD = 500 m, $h_B = 25$ m, $P_t = 43$ dBm) |
+| **Cellular Deployment** | 19 Sites × 3 Sectors = **57 Base Stations** in a 2-tier hexagonal grid (ISD = 500 m, $h_B = 25$ m, $P_t = 43$ dBm, $f_c = 3.5$ GHz) |
 | **Corridor 1** | Coordinates: `[[-320, -280], [-400, 400]]` (vertical), Altitude: **150 m**, **5 UAVs**, **50 GUEs** per serving BS |
 | **Corridor 2** | Coordinates: `[[-320, 530], [500, 540]]` (horizontal), Altitude: **120 m**, **10 UAVs**, **25 GUEs** per serving BS |
 | **UAV Claims** | Minimum downlink rate $R_{\min}^u = \mathbf{25\text{ Mbps}}$, Max PRBs per UAV $n_a^{\max} = \mathbf{25\text{ PRBs}}$ |

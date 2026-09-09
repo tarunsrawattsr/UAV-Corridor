@@ -11,7 +11,7 @@ class BaseStation:
 
     Attributes follow the paper's Table (system model & simulation setup):
     Amax = 14 dBi, rho = 43 dBm, theta3dB = 10 deg, phi3dB = 65 deg,
-    h_b = 25 m, fc = 2 GHz.  Vertical tilt :math:`\\theta_b` is expressed
+    h_b = 25 m, fc = 3.5 GHz.  Vertical tilt :math:`\\theta_b` is expressed
     such that *positive = up-tilt*, *negative = down-tilt* (the convention
     of the reference paper [1]), and the antenna gain follows Eqs. (1)-(3).
     """

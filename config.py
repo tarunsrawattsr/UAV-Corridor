@@ -119,12 +119,16 @@ TX_POWER_DBM = 43.0     # dBm
 THETA_3DB = np.deg2rad(10.0)     # vertical half-power beamwidth
 PHI_3DB = np.deg2rad(65.0)       # horizontal half-power beamwidth
 BS_HEIGHT = 25.0
-CARRIER_FREQ = 2.0      # GHz
+CARRIER_FREQ = 3.5      # GHz
 # Standard 3GPP sidelobe cap of the antenna pattern (see [33] of the paper).
 ANTENNA_PATTERN_CAP_DB = 30.0
-GUE_PATHLOSS_A = 38.42           # dB at 2 GHz (paper Table)
+# Path-loss intercepts: paper table is at 2 GHz; scale by 20 log10(f_c / 2 GHz)
+# so free-space frequency dependence is included (carrier is folded into a_q).
+_PL_FREQ_REF_GHZ = 2.0
+_PL_FREQ_SCALE_DB = 20.0 * np.log10(CARRIER_FREQ / _PL_FREQ_REF_GHZ)  # ≈ 4.86 dB at 3.5 GHz
+GUE_PATHLOSS_A = 38.42 + _PL_FREQ_SCALE_DB   # NLoS intercept at f_c
 GUE_PATHLOSS_B = 30.0            # exponent 3.0
-UAV_PATHLOSS_A = 34.02           # dB at 2 GHz (paper Table)
+UAV_PATHLOSS_A = 34.02 + _PL_FREQ_SCALE_DB   # LoS intercept at f_c
 UAV_PATHLOSS_B = 22.0            # exponent 2.2
 GUE_SHADOW_STD = 6.0             # dB
 UAV_SHADOW_STD = 4.0             # dB

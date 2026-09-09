@@ -30,6 +30,7 @@ from config import (
     GUE_PER_SITE, GUE_CLUSTER_RADIUS, sample_gue_coords, sample_uav_coords,
     uav_pool_indices,
     UAV_POOL_MAX, PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES, UAV_MIN_DOWNLINK_RATE, D_CELL,
+    CARRIER_FREQ,
     MONTE_CARLO_REALIZATIONS, GUE_SHADOW_STD, UAV_SHADOW_STD, GUE_MEAN_PACKET_BITS, UAV_MAX_PRBS,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
@@ -1201,6 +1202,7 @@ for r in scen_order:
 # 4. Summary Output
 # ======================================================================
 summary = {
+    "carrier_freq_ghz": CARRIER_FREQ,
     "n_bs": len(umac.basestations),
     "n_corridors": len(umac.corridors),
     "n_uav": len(uavs),

@@ -2,8 +2,9 @@
 
 The channel follows the paper's Table:
   - path loss   PL = a_q + b_q * log10(d3D)   (Eq. 6; carrier folded into a_q)
-  - GUEs: NLoS  (a=38.42 dB, b=30)   -- Rayleigh small-scale fading
-  - UAVs: pure LoS (a=34.02 dB, b=22) -- |h|^2 = 1
+  - GUEs: NLoS  (a at f_c, b=30)   -- Rayleigh small-scale fading
+  - UAVs: pure LoS (a at f_c, b=22) -- |h|^2 = 1
+  - f_c = 3.5 GHz (a_q scaled from the 2 GHz paper table by 20 log10(f_c/2))
   - log-normal shadow fading (6 dB GUE / 4 dB UAV)
   - directional 3-sector antenna: Amax=14 dBi, theta3dB=10 deg, phi3dB=65 deg
   - positive vertical tilt = up-tilt (reference paper convention)
