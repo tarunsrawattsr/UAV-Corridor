@@ -1,0 +1,325 @@
+"""Search bounded CDF parameters for the reduced serving-corridor experiment.
+
+The search keeps the reference Algorithm 3 deployment and serving associations,
+keeps each serving BS at its physical 275-PRB budget, and optimizes a balanced
+objective: the geometric mean of the four mean throughputs (C1/C2 GUE and UAV
+curves). It searches the bounded ranges requested for the reduced experiment:
+8 GUEs per serving BS, seven UAVs in each corridor, and 20--25 PRBs
+for each corridor's UAV maximum allocation. The prior 1-PRB GUE claim
+configuration is held fixed while choosing the two UAV caps.
+
+The final CDF generator consumes the configuration written by this script.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+ANALYSIS_DIR = os.path.dirname(os.path.abspath(__file__))
+if ANALYSIS_DIR not in sys.path:
+    sys.path.insert(0, ANALYSIS_DIR)
+
+import numpy as np
+
+from config import (
+    GUE_SHADOW_STD,
+    PRB_BANDWIDTH,
+    PRB_COUNT,
+    UAV_CORRIDOR_MIN_RATES,
+    UAV_SHADOW_STD,
+)
+from fig4_gue_unsatisfied_height import make_reference_state
+
+REFERENCE_C1_HEIGHT_M = 150.0
+SEARCH_REALIZATIONS = 100
+C1_UAV_COUNT = 7
+C2_UAV_COUNT = 7
+GUE_COUNT = 8
+GUE_CLAIM = 1
+SEARCH_CANDIDATES = 36
+SEED = 20260910
+OUTPUT_JSON = os.path.join(
+    ROOT, "results", "fig4_water_filling_reduced_gue_claims_cdf_optimization.json"
+)
+
+
+def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
+    """Allocate one serving BS's fixed physical PRB budget."""
+    claims = np.asarray(claims, dtype=float)
+    is_uav = np.asarray(is_uav, dtype=bool)
+    weights = np.asarray(weights, dtype=float)
+    allocation = np.zeros(len(claims), dtype=float)
+    total_claim = float(np.sum(claims))
+    available_prbs = float(available_prbs)
+
+    if total_claim <= available_prbs:
+        uav_idx = np.flatnonzero(is_uav)
+        gue_idx = np.flatnonzero(~is_uav)
+        allocation[uav_idx] = claims[uav_idx]
+        if len(gue_idx):
+            remaining = available_prbs - float(np.sum(claims[uav_idx]))
+            sorted_claims = np.sort(claims[gue_idx])
+            water_levels = [
+                (remaining - np.sum(sorted_claims[k:])) / k
+                for k in range(1, len(gue_idx) + 1)
+            ]
+            k_star = 0
+            for k in range(1, len(gue_idx) + 1):
+                if sorted_claims[k - 1] <= water_levels[k - 1]:
+                    k_star = k
+            water_level = (
+                (remaining - np.sum(sorted_claims[k_star:])) / k_star
+                if k_star else 0.0
+            )
+            allocation[gue_idx] = np.maximum(
+                claims[gue_idx], water_level
+            )
+        return allocation
+
+    if available_prbs <= total_claim / 2.0:
+        low, high = 0.0, float(np.max(claims / (2.0 * weights)))
+        for _ in range(60):
+            middle = (low + high) / 2.0
+            if np.sum(np.minimum(claims / 2.0, middle * weights)) < available_prbs:
+                low = middle
+            else:
+                high = middle
+        return np.minimum(
+            claims / 2.0, ((low + high) / 2.0) * weights
+        )
+
+    target_loss = total_claim - available_prbs
+    low, high = 0.0, float(np.max(claims * weights / 2.0))
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        if np.sum(np.minimum(claims / 2.0, middle / weights)) < target_loss:
+            low = middle
+        else:
+            high = middle
+    return claims - np.minimum(
+        claims / 2.0, ((low + high) / 2.0) / weights
+    )
+
+
+def evenly_select(users, count):
+    if count == len(users):
+        return list(users)
+    positions = np.rint(np.linspace(0, len(users) - 1, count)).astype(int)
+    return [users[int(position)] for position in positions]
+
+
+def build_context():
+    state = make_reference_state(
+        REFERENCE_C1_HEIGHT_M,
+        c1_uav_count=C1_UAV_COUNT,
+        c2_uav_count=C2_UAV_COUNT,
+    )
+    umac = state["umac"]
+    uavs = state["uavs"]
+    adjusted_gues = state["adjusted_gues"]
+    serving = {
+        0: list(state["serving_c1"]),
+        1: list(state["serving_c2"]),
+    }
+    selected_base = {}
+    for corridor_id in (0, 1):
+        selected_base[corridor_id] = {}
+        for bs_id in serving[corridor_id]:
+            candidates = [
+                gue for gue in adjusted_gues
+                if gue.associated_with is not None
+                and gue.associated_with.ID == bs_id
+            ]
+            if len(candidates) < 15:
+                raise RuntimeError(
+                    f"BS {bs_id} has only {len(candidates)} adjusted GUEs"
+                )
+            positions = np.rint(np.linspace(0, len(candidates) - 1, 15)).astype(int)
+            selected_base[corridor_id][bs_id] = [
+                candidates[int(position)] for position in positions
+            ]
+    uavs_by_corridor = {
+        corridor_id: sorted(
+            [
+                uav for uav in uavs
+                if uav.corridor.corridorID == corridor_id
+                and uav.associated_with is not None
+                and uav.associated_with.ID in serving[corridor_id]
+            ],
+            key=lambda user: int(user.ID),
+        )
+        for corridor_id in (0, 1)
+    }
+    all_users = []
+    for corridor_id in (0, 1):
+        all_users.extend(uavs_by_corridor[corridor_id])
+        for bs_id in serving[corridor_id]:
+            all_users.extend(selected_base[corridor_id][bs_id])
+    unique_users = list({id(user): user for user in all_users}.values())
+    for user in unique_users:
+        umac._register_geometry(user)
+
+    # Generate one paired channel bank for every maximum-population user.
+    channel_rng_state = copy.deepcopy(umac.rng.bit_generator.state)
+    channels = {
+        id(user): [] for user in unique_users
+    }
+    B = len(umac.basestations)
+    for _ in range(SEARCH_REALIZATIONS):
+        for user in unique_users:
+            if user.usertype == "GroundUser":
+                shadow = umac.rng.normal(0.0, GUE_SHADOW_STD, B)
+                fading = umac.rng.exponential(1.0, B)
+            else:
+                shadow = umac.rng.normal(0.0, UAV_SHADOW_STD, B)
+                fading = np.ones(B)
+            channels[id(user)].append({"shadow": shadow, "fade": fading})
+    umac.rng.bit_generator.state = channel_rng_state
+    return umac, serving, selected_base, uavs_by_corridor, channels
+
+
+def evaluate(config, context):
+    umac, serving, selected_base, uavs_by_corridor, channels = context
+    rates = {
+        "Corridor 1 GUEs": [],
+        "Corridor 1 UAVs": [],
+        "Corridor 2 GUEs": [],
+        "Corridor 2 UAVs": [],
+    }
+    selected = {}
+    for corridor_id in (0, 1):
+        selected[corridor_id] = {
+            bs_id: evenly_select(
+                selected_base[corridor_id][bs_id],
+                config[f"gue_count_c{corridor_id + 1}"],
+            )
+            for bs_id in serving[corridor_id]
+        }
+        selected_uavs = uavs_by_corridor[corridor_id][
+            :config[f"uav_count_c{corridor_id + 1}"]
+        ]
+        uavs_by_bs = {
+            bs_id: [uav for uav in selected_uavs if uav.associated_with.ID == bs_id]
+            for bs_id in serving[corridor_id]
+        }
+        for realization in range(SEARCH_REALIZATIONS):
+            pool = [
+                uav
+                for bs_id in serving[corridor_id]
+                for uav in uavs_by_bs[bs_id]
+            ] + [
+                gue
+                for bs_id in serving[corridor_id]
+                for gue in selected[corridor_id][bs_id]
+            ]
+            for user in pool:
+                user._channel = channels[id(user)][realization]
+
+            for bs_id in serving[corridor_id]:
+                local_users = uavs_by_bs[bs_id] + selected[corridor_id][bs_id]
+                if not local_users:
+                    continue
+                sinr_db = np.asarray([
+                    float(umac.sinr_for_serving([user], user.associated_with)[0])
+                    for user in local_users
+                ])
+                eta = np.log2(1.0 + 10.0 ** (sinr_db / 10.0))
+                claims = []
+                is_uav = []
+                weights = []
+                for index, user in enumerate(local_users):
+                    if user.usertype == "GroundUser":
+                        claims.append(config[f"gue_claim_c{corridor_id + 1}"])
+                        is_uav.append(False)
+                    else:
+                        request = int(np.ceil(
+                            UAV_CORRIDOR_MIN_RATES[corridor_id]
+                            / (PRB_BANDWIDTH * max(eta[index], 1.0e-3))
+                        ))
+                        claims.append(min(
+                            request,
+                            config[f"uav_cap_c{corridor_id + 1}"],
+                        ))
+                        is_uav.append(True)
+                    weights.append(user.priority)
+                allocation = fixed_budget_allocation(
+                    claims, is_uav, weights, available_prbs=PRB_COUNT
+                )
+                for index, user in enumerate(local_users):
+                    rate = allocation[index] * PRB_BANDWIDTH * eta[index] / 1.0e6
+                    if user.usertype == "GroundUser":
+                        rates[f"Corridor {corridor_id + 1} GUEs"].append(float(rate))
+                    else:
+                        rates[f"Corridor {corridor_id + 1} UAVs"].append(float(rate))
+
+    means = {key: float(np.mean(value)) for key, value in rates.items()}
+    objective = float(np.prod(list(means.values())) ** 0.25)
+    return objective, means
+
+
+def cap_config(c1_cap, c2_cap):
+    return {
+        "gue_count_c1": GUE_COUNT,
+        "gue_count_c2": GUE_COUNT,
+        "gue_claim_c1": GUE_CLAIM,
+        "gue_claim_c2": GUE_CLAIM,
+        "uav_cap_c1": int(c1_cap),
+        "uav_cap_c2": int(c2_cap),
+        "uav_count_c1": C1_UAV_COUNT,
+        "uav_count_c2": C2_UAV_COUNT,
+    }
+
+
+def main():
+    context = build_context()
+    candidates = [
+        cap_config(c1_cap, c2_cap)
+        for c1_cap in range(20, 26)
+        for c2_cap in range(20, 26)
+    ]
+    best = None
+    leaderboard = []
+    for index, config in enumerate(candidates, start=1):
+        objective, means = evaluate(config, context)
+        row = {"objective_geomean_mbps": objective, **config, **means}
+        leaderboard.append(row)
+        if best is None or objective > best[0]:
+            best = (objective, config, means)
+        if index % 25 == 0:
+            print(f"evaluated {index}/{len(candidates)}; best={best[0]:.4f} Mbps")
+
+    leaderboard.sort(key=lambda row: row["objective_geomean_mbps"], reverse=True)
+    report = {
+        "objective": "geometric mean of the four mean throughputs",
+        "search_realizations": SEARCH_REALIZATIONS,
+        "candidate_count": len(candidates),
+        "seed": SEED,
+        "fixed_prbs_per_serving_bs": PRB_COUNT,
+        "ranges": {
+            "gue_per_serving_bs": [GUE_COUNT, GUE_COUNT],
+            "gue_claim_prbs": [GUE_CLAIM, GUE_CLAIM],
+            "uav_cap_prbs": [20, 25],
+            "uav_count_c1": [C1_UAV_COUNT, C1_UAV_COUNT],
+            "uav_count_c2": [C2_UAV_COUNT, C2_UAV_COUNT],
+        },
+        "best_config": best[1],
+        "best_search_means_mbps": best[2],
+        "best_search_objective_geomean_mbps": best[0],
+        "top_10": leaderboard[:10],
+    }
+    with open(OUTPUT_JSON, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2)
+    print(json.dumps({
+        "best_config": best[1],
+        "means_mbps": best[2],
+        "objective_geomean_mbps": best[0],
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
