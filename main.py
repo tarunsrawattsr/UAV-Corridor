@@ -503,6 +503,110 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
 plt.close(fig)
 
+# 4a-all. Water-filling CDF over ALL cells (per-cell allocation, not corridor-pooled)
+print(f"\nMonte-Carlo water-filling CDF over all {len(umac.basestations)} cells ({MONTE_CARLO_REALIZATIONS} realizations) ...")
+
+def simulate_water_filling_all_cells(n_realizations=1000):
+    """Per-cell water-filling on every BS; collect GUE and UAV throughputs."""
+    rates = {"GroundUser": [], "UAV_c1": [], "UAV_c2": []}
+    B = len(umac.basestations)
+    serving_set = set(all_serving_bs)
+    rates["GUE_ground"] = []
+    rates["GUE_corridor"] = []
+    for usr in umac.users:
+        umac._register_geometry(usr)
+
+    for _ in range(n_realizations):
+        for usr in umac.users:
+            if usr.usertype == "GroundUser":
+                sh = umac.rng.normal(0.0, GUE_SHADOW_STD, B)
+                fade = umac.rng.exponential(1.0, B)
+            else:
+                sh = umac.rng.normal(0.0, UAV_SHADOW_STD, B)
+                fade = np.ones(B)
+            usr._channel = {"shadow": sh, "fade": fade}
+
+        for bs in umac.basestations:
+            users = list(bs.userassociated)
+            if not users:
+                continue
+            sinrs = umac.sinr_for_serving(users, bs)
+            for usr, s in zip(users, sinrs):
+                usr.SINR = float(s)
+            gamma_lin = 10.0 ** (np.asarray(sinrs, dtype=float) / 10.0)
+            etas = np.log2(1.0 + np.maximum(gamma_lin, 0.0))
+            claims = np.zeros(len(users))
+            load_b = model.aggregatetrafficload(bs)
+            n_gue_min = model.minimumprbgue(bs)
+            for i, usr in enumerate(users):
+                eta = etas[i]
+                if usr.usertype == "GroundUser":
+                    c = (usr.arrivalrate * usr.packetsize) / load_b * n_gue_min if load_b > 0 else 0.0
+                    claims[i] = max(c, 0.0)
+                else:
+                    r_min = usr.corridor.minimumdownlinkthroughput
+                    c = int(np.ceil(r_min / (PRB_BANDWIDTH * max(eta, 1e-3))))
+                    claims[i] = max(c, 0.0)
+
+            F_b = claims.sum()
+            N_wf = max(F_b * 1.25, float(PRB_COUNT))
+            x = np.zeros(len(users))
+            uav_idx = [i for i, u in enumerate(users) if u.usertype != "GroundUser"]
+            gue_idx = [i for i, u in enumerate(users) if u.usertype == "GroundUser"]
+            for i in uav_idx:
+                x[i] = claims[i]
+            rem_prb = N_wf - sum(claims[i] for i in uav_idx)
+            if gue_idx:
+                c_gue = claims[gue_idx]
+                sorted_idx = np.argsort(c_gue)
+                c_sorted = c_gue[sorted_idx]
+                G = len(gue_idx)
+                nu = [(rem_prb - np.sum(c_sorted[k:])) / k for k in range(1, G + 1)]
+                K_star = 0
+                for k in range(1, G + 1):
+                    if c_sorted[k - 1] <= nu[k - 1]:
+                        K_star = k
+                nu_star = (rem_prb - np.sum(c_sorted[K_star:])) / K_star if K_star > 0 else 0.0
+                for idx in gue_idx:
+                    x[idx] = max(claims[idx], nu_star)
+
+            is_corridor_cell = bs.ID in serving_set
+            for i, usr in enumerate(users):
+                r = (x[i] * PRB_BANDWIDTH * etas[i]) / 1e6
+                if usr.usertype == "GroundUser":
+                    rates["GroundUser"].append(r)
+                    (rates["GUE_corridor"] if is_corridor_cell else rates["GUE_ground"]).append(r)
+                elif usr.corridor.corridorID == 0:
+                    rates["UAV_c1"].append(r)
+                else:
+                    rates["UAV_c2"].append(r)
+    return rates
+
+rates_all = simulate_water_filling_all_cells(MONTE_CARLO_REALIZATIONS)
+
+fig, ax = plt.subplots(figsize=(9, 6))
+all_wf_items = [
+    ("GUEs (all cells)", rates_all["GroundUser"], dict(color="navy", linestyle="-", linewidth=2.2)),
+    ("GUEs (corridor-serving cells)", rates_all["GUE_corridor"], dict(color="deepskyblue", linestyle="-", linewidth=2.0)),
+    ("GUEs (ground-serving cells)", rates_all["GUE_ground"], dict(color="forestgreen", linestyle="-", linewidth=2.0)),
+    (rf"Corridor 1 UAVs ($R_{{\min}}^{{u,1}}={UAV_CORRIDOR_MIN_RATES[0]/1e6:.0f}$ Mbps)", rates_all["UAV_c1"], dict(color="darkorchid", linestyle="--", linewidth=2.2)),
+    (rf"Corridor 2 UAVs ($R_{{\min}}^{{u,2}}={UAV_CORRIDOR_MIN_RATES[1]/1e6:.0f}$ Mbps)", rates_all["UAV_c2"], dict(color="darkorange", linestyle="--", linewidth=2.2)),
+]
+for label, data, st in all_wf_items:
+    if data:
+        x, y = empirical_cdf(data)
+        ax.plot(np.asarray(x), y, label=label, **st)
+ax.set_xlim(0, 50)
+ax.set_ylim(0, 1)
+ax.set_xlabel("Throughput (Mbps)", fontsize=11)
+ax.set_ylabel("CDF", fontsize=11)
+ax.grid(True, alpha=0.3)
+ax.legend(fontsize=9, loc="lower right")
+fig.tight_layout()
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.eps"), format="eps", dpi=300)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.png"), dpi=150)
+plt.close(fig)
+
 # 4b. Deficit Regime (Nb < Fb) for Both Corridors (Same color per corridor, enlarged fonts)
 fig, ax = plt.subplots(figsize=(9, 5.8))
 c1_color = "#1f77b4"  # Blue for Corridor 1
