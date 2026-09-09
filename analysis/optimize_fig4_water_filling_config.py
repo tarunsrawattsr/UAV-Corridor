@@ -4,7 +4,7 @@ The search keeps the reference Algorithm 3 deployment and serving associations,
 keeps each serving BS at its physical 275-PRB budget, and optimizes a balanced
 objective: the geometric mean of the four mean throughputs (C1/C2 GUE and UAV
 curves). It searches the bounded ranges requested for the reduced experiment:
-1--10 GUEs per serving BS, 1--5/1--10 UAVs in C1/C2, and 1--25 PRBs for both
+8--15 GUEs per serving BS, 1--5/1--10 UAVs in C1/C2, and 1--25 PRBs for both
 GUE claims and UAV caps.
 
 The final CDF generator consumes the configuration written by this script.
@@ -126,11 +126,11 @@ def build_context():
                 if gue.associated_with is not None
                 and gue.associated_with.ID == bs_id
             ]
-            if len(candidates) < 10:
+            if len(candidates) < 15:
                 raise RuntimeError(
                     f"BS {bs_id} has only {len(candidates)} adjusted GUEs"
                 )
-            positions = np.rint(np.linspace(0, len(candidates) - 1, 10)).astype(int)
+            positions = np.rint(np.linspace(0, len(candidates) - 1, 15)).astype(int)
             selected_base[corridor_id][bs_id] = [
                 candidates[int(position)] for position in positions
             ]
@@ -255,8 +255,8 @@ def evaluate(config, context):
 
 def random_config(rng):
     return {
-        "gue_count_c1": int(rng.integers(1, 11)),
-        "gue_count_c2": int(rng.integers(1, 11)),
+        "gue_count_c1": int(rng.integers(8, 16)),
+        "gue_count_c2": int(rng.integers(8, 16)),
         "gue_claim_c1": int(rng.integers(1, 26)),
         "gue_claim_c2": int(rng.integers(1, 26)),
         "uav_cap_c1": int(rng.integers(1, 26)),
@@ -272,13 +272,13 @@ def main():
     candidates = [random_config(rng) for _ in range(SEARCH_CANDIDATES)]
     candidates.extend([
         {
-            "gue_count_c1": 10, "gue_count_c2": 10,
+            "gue_count_c1": 8, "gue_count_c2": 8,
             "gue_claim_c1": 5, "gue_claim_c2": 10,
             "uav_cap_c1": 15, "uav_cap_c2": 25,
             "uav_count_c1": 5, "uav_count_c2": 10,
         },
         {
-            "gue_count_c1": 1, "gue_count_c2": 1,
+            "gue_count_c1": 8, "gue_count_c2": 8,
             "gue_claim_c1": 1, "gue_claim_c2": 1,
             "uav_cap_c1": 25, "uav_cap_c2": 25,
             "uav_count_c1": 1, "uav_count_c2": 1,
@@ -303,7 +303,7 @@ def main():
         "seed": SEED,
         "fixed_prbs_per_serving_bs": PRB_COUNT,
         "ranges": {
-            "gue_per_serving_bs": [1, 10],
+            "gue_per_serving_bs": [8, 15],
             "gue_claim_prbs": [1, 25],
             "uav_cap_prbs": [1, 25],
             "uav_count_c1": [1, 5],

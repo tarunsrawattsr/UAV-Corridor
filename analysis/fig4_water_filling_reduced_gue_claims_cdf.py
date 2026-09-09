@@ -3,10 +3,9 @@
 A bounded search selected the configuration used here while keeping the
 physical limit of 275 PRBs at every serving base station. The search objective
 was the geometric mean of the four mean throughputs (Corridor 1/2 GUEs and
-UAVs), with these ranges: 1--10 GUEs per serving BS, 1--5/1--10 UAVs in
+UAVs), with these ranges: 8--15 GUEs per serving BS, 1--5/1--10 UAVs in
 Corridor 1/2, and 1--25 PRBs for GUE claims and UAV caps. The selected
-configuration uses one GUE per serving BS, one UAV per corridor, one PRB per
-GUE claim, and a 25-PRB maximum UAV claim in both corridors.
+configuration uses eight GUEs per serving BS, one UAV per corridor, one PRB per GUE claim, and 25-PRB maximum UAV claims.
 
 Allocation is performed independently at each serving BS with its fixed
 275-PRB budget. The final figure remains title-free and pools the resulting
@@ -52,8 +51,8 @@ OPTIMIZATION_JSON = os.path.join(
 
 # Selected by optimize_fig4_water_filling_config.py.
 OPTIMIZED_CONFIG = {
-    "gue_count_c1": 1,
-    "gue_count_c2": 1,
+    "gue_count_c1": 8,
+    "gue_count_c2": 8,
     "gue_claim_c1": 1.0,
     "gue_claim_c2": 1.0,
     "uav_cap_c1": 25.0,
@@ -91,15 +90,34 @@ def select_gues_from_claim_report(
         rows = report_claims.get(str(bs_id), [])
         if len(rows) == SOURCE_GUE_COUNT:
             rows = rows[::2]
-        if len(rows) < gue_count:
-            raise RuntimeError(
-                f"Claim report for BS {bs_id} has only {len(rows)} entries; "
-                f"cannot select {gue_count} GUEs."
-            )
-        positions = np.rint(np.linspace(0, len(rows) - 1, gue_count)).astype(int)
+        if len(rows) >= gue_count:
+            positions = np.rint(
+                np.linspace(0, len(rows) - 1, gue_count)
+            ).astype(int)
+            selected_rows = [rows[int(position)] for position in positions]
+        else:
+            # The report may describe a smaller previous experiment. Fall
+            # back to the recreated adjusted-GUE population for a larger
+            # bounded-search population.
+            candidates = [
+                gue for gue in adjusted_gues
+                if gue.associated_with is not None
+                and gue.associated_with.ID == bs_id
+            ]
+            if len(candidates) < gue_count:
+                raise RuntimeError(
+                    f"BS {bs_id} has only {len(candidates)} adjusted GUEs; "
+                    f"cannot select {gue_count} GUEs."
+                )
+            positions = np.rint(
+                np.linspace(0, len(candidates) - 1, gue_count)
+            ).astype(int)
+            selected_rows = [
+                {"id": int(candidates[int(position)].ID)}
+                for position in positions
+            ]
         selected[bs_id] = []
-        for position in positions:
-            row = rows[int(position)]
+        for row in selected_rows:
             gue_id = int(row["id"])
             if gue_id not in users_by_id:
                 raise RuntimeError(
@@ -107,7 +125,8 @@ def select_gues_from_claim_report(
                     "recreated simulation."
                 )
             selected[bs_id].append(users_by_id[gue_id])
-            source_claims[gue_id] = float(row["claim_prbs"])
+            if "claim_prbs" in row:
+                source_claims[gue_id] = float(row["claim_prbs"])
     return selected, source_claims
 
 

@@ -13,8 +13,8 @@
   "optimization_objective": "geometric mean of the four mean throughputs",
   "optimization_report": "results/fig4_water_filling_reduced_gue_claims_cdf_optimization.json",
   "selected_configuration": {
-    "gue_count_c1": 1,
-    "gue_count_c2": 1,
+    "gue_count_c1": 8,
+    "gue_count_c2": 8,
     "gue_claim_c1": 1.0,
     "gue_claim_c2": 1.0,
     "uav_cap_c1": 25.0,
@@ -24,8 +24,8 @@
   },
   "source_gues_per_serving_bs": 20,
   "gues_per_serving_bs": {
-    "Corridor 1": 1,
-    "Corridor 2": 1
+    "Corridor 1": 8,
+    "Corridor 2": 8
   },
   "gue_claims_prbs": {
     "Corridor 1": 1.0,
@@ -44,17 +44,101 @@
       {
         "id": 151,
         "claim_prbs": 1.0
+      },
+      {
+        "id": 158,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 165,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 172,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 179,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 186,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 193,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 200,
+        "claim_prbs": 1.0
       }
     ],
     "34": [
       {
         "id": 1701,
         "claim_prbs": 1.0
+      },
+      {
+        "id": 1708,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1715,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1722,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1729,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1736,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1743,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1750,
+        "claim_prbs": 1.0
       }
     ],
     "38": [
       {
         "id": 1901,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1908,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1915,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1922,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1929,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1936,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1943,
+        "claim_prbs": 1.0
+      },
+      {
+        "id": 1950,
         "claim_prbs": 1.0
       }
     ]
@@ -65,17 +149,101 @@
         {
           "id": 151,
           "claim_prbs": 1.0
+        },
+        {
+          "id": 158,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 165,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 172,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 179,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 186,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 193,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 200,
+          "claim_prbs": 1.0
         }
       ],
       "34": [
         {
           "id": 1701,
           "claim_prbs": 1.0
+        },
+        {
+          "id": 1708,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1715,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1722,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1729,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1736,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1743,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1750,
+          "claim_prbs": 1.0
         }
       ],
       "38": [
         {
           "id": 1901,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1908,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1915,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1922,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1929,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1936,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1943,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 1950,
           "claim_prbs": 1.0
         }
       ]
@@ -85,26 +253,75 @@
         {
           "id": 151,
           "claim_prbs": 1.0
+        },
+        {
+          "id": 158,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 165,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 172,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 179,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 186,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 193,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 200,
+          "claim_prbs": 1.0
         }
       ],
       "47": [
         {
           "id": 2351,
           "claim_prbs": 1.0
+        },
+        {
+          "id": 2354,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2358,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2361,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2365,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2368,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2372,
+          "claim_prbs": 1.0
+        },
+        {
+          "id": 2375,
+          "claim_prbs": 1.0
         }
       ]
     }
   },
   "source_claims_retained_for_selected_users": {
-    "Corridor 1": {
-      "151": 15.0,
-      "1701": 15.0,
-      "1901": 15.0
-    },
-    "Corridor 2": {
-      "151": 15.107465559441188,
-      "2351": 10.0
-    }
+    "Corridor 1": {},
+    "Corridor 2": {}
   },
   "monte_carlo_realizations": 1000,
   "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS",
@@ -114,20 +331,20 @@
     "results/fig4_water_filling_reduced_gue_claims_cdf.eps"
   ],
   "sample_counts": {
-    "Corridor 1 GUEs": 3000,
+    "Corridor 1 GUEs": 24000,
     "Corridor 1 UAVs": 1000,
-    "Corridor 2 GUEs": 2000,
+    "Corridor 2 GUEs": 16000,
     "Corridor 2 UAVs": 1000
   },
   "mean_throughput_mbps": {
-    "Corridor 1 GUEs": 32.05601232747012,
-    "Corridor 1 UAVs": 8.777934671864562,
-    "Corridor 2 GUEs": 44.70205809693912,
-    "Corridor 2 UAVs": 13.357538144835797
+    "Corridor 1 GUEs": 1.5995900499083449,
+    "Corridor 1 UAVs": 8.982371634804261,
+    "Corridor 2 GUEs": 3.5577441969792036,
+    "Corridor 2 UAVs": 12.900865169470501
   },
   "search_best_config": {
-    "gue_count_c1": 1,
-    "gue_count_c2": 1,
+    "gue_count_c1": 8,
+    "gue_count_c2": 8,
     "gue_claim_c1": 1,
     "gue_claim_c2": 1,
     "uav_cap_c1": 25,
@@ -136,10 +353,10 @@
     "uav_count_c2": 1
   },
   "search_best_means_mbps": {
-    "Corridor 1 GUEs": 34.34123381368911,
-    "Corridor 1 UAVs": 7.923829167694833,
-    "Corridor 2 GUEs": 48.99772934972032,
-    "Corridor 2 UAVs": 12.965081070922889
+    "Corridor 1 GUEs": 1.544251226362929,
+    "Corridor 1 UAVs": 8.111957265053475,
+    "Corridor 2 GUEs": 3.666188882393817,
+    "Corridor 2 UAVs": 11.865395782520872
   },
-  "search_best_objective_geomean_mbps": 20.390390700845476
+  "search_best_objective_geomean_mbps": 4.831535429455369
 }
