@@ -52,7 +52,7 @@ os.makedirs(RESULTS_DIR, exist_ok=True)
 # Fonts sized to stay readable when figures are viewed at ~135% zoom
 FS_LABEL = 16
 FS_TICK = 14
-FS_LEGEND = 14
+FS_LEGEND = 16
 FS_TITLE = 16
 FS_ANNOT = 12
 plt.rcParams.update({
@@ -205,8 +205,23 @@ fig, ax = plt.subplots(figsize=(10.4, 9.0))
 sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
 site_display_id = {orig: i for i, orig in enumerate(sites_to_keep, 1)}
 
-ax.scatter([pt[0] for pt in SITES], [pt[1] for pt in SITES],
-           s=80, c="black", zorder=3, label="Base Stations")
+c1_orig_sites = {b // 3 + 1 for b in serving_c1}
+c2_orig_sites = {b // 3 + 1 for b in serving_c2}
+
+for orig_id, (sx, sy) in enumerate(SITES, start=1):
+    in_c1 = orig_id in c1_orig_sites
+    in_c2 = orig_id in c2_orig_sites
+    if in_c1 and in_c2:
+        ax.scatter(sx, sy, s=110, c=[C1_COLOR], marker=MarkerStyle("o", fillstyle="left"),
+                   edgecolors="black", linewidths=0.9, zorder=5)
+        ax.scatter(sx, sy, s=110, c=[C2_COLOR], marker=MarkerStyle("o", fillstyle="right"),
+                   edgecolors="black", linewidths=0.9, zorder=5)
+    elif in_c1:
+        ax.scatter(sx, sy, s=110, c=C1_COLOR, edgecolors="black", linewidths=0.9, zorder=5)
+    elif in_c2:
+        ax.scatter(sx, sy, s=110, c=C2_COLOR, edgecolors="black", linewidths=0.9, zorder=5)
+    else:
+        ax.scatter(sx, sy, s=80, c="black", zorder=3)
 
 corridor_face = [C1_COLOR, C2_COLOR]
 for corridor_id, corridor in enumerate(umac.corridors):
@@ -226,7 +241,7 @@ for corridor_id, corridor in enumerate(umac.corridors):
                 fontsize=FS_LABEL, fontweight="bold", color=col)
 
 h_bs = Line2D([0], [0], marker="o", color="w", markerfacecolor="black",
-              markeredgecolor="black", markersize=9, label="Base Stations")
+              markeredgecolor="black", markersize=10, label="Base Stations")
 h_c1 = patches.Patch(facecolor=C1_COLOR, edgecolor=C1_COLOR, alpha=0.4)
 h_c2 = patches.Patch(facecolor=C2_COLOR, edgecolor=C2_COLOR, alpha=0.4)
 
@@ -851,7 +866,7 @@ plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
-DELAY_SWEEP_MS = list(range(25, 501, 25))  # 25, 50, ..., 500 ms
+DELAY_SWEEP_MS = list(range(25, 201, 25))  # 25, 50, 75, ..., 200 ms
 N_DELAY_REAL = 100
 R_EVAL_UAV = 5.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
@@ -1004,11 +1019,8 @@ ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
 bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
 y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
 
-# Bars every 25 ms; label a sparse readable subset
-_xtick_ms = {25, 100, 200, 300, 400, 500}
-xtick_idx = [i for i, d in enumerate(DELAY_SWEEP_MS) if d in _xtick_ms]
-ax.set_xticks(xtick_idx)
-ax.set_xticklabels([DELAY_SWEEP_MS[i] for i in xtick_idx], rotation=0, fontsize=FS_TICK)
+ax.set_xticks(np.arange(n_delays))
+ax.set_xticklabels(DELAY_SWEEP_MS, rotation=0, fontsize=FS_TICK)
 ax.set_yticks(np.arange(n_bs))
 ax.set_yticklabels(y_site_labels, fontsize=FS_TICK)
 ax.tick_params(axis="z", labelsize=FS_TICK)
