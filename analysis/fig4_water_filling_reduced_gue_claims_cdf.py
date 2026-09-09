@@ -8,8 +8,10 @@ keeps the previously selected UAV caps (25 PRBs in C1 and 20 PRBs in C2), and
 searches GUE claims from 11 through 25 PRBs for the balanced best pair.
 
 Allocation is performed independently at each serving BS with its fixed
-275-PRB budget. The final figure remains title-free and pools the resulting
-GUE and UAV throughput samples by corridor into four curves.
+275-PRB budget. The continuous water-filling/Talmudic result is floored to
+integer PRBs, matching algo/prb_allocation.py. The final figure remains
+title-free and pools the resulting GUE and UAV throughput samples by corridor
+into four curves.
 """
 from __future__ import annotations
 
@@ -54,7 +56,7 @@ OPTIMIZED_CONFIG = {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
     "gue_claim_c1": 11.0,
-    "gue_claim_c2": 17.0,
+    "gue_claim_c2": 20.0,
     "uav_cap_c1": 25.0,
     "uav_cap_c2": 20.0,
     "uav_count_c1": 7,
@@ -161,7 +163,8 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
             allocation[gue_idx] = np.maximum(
                 claims[gue_idx], water_level
             )
-        return allocation
+        # PRBs are discrete in the repository allocator.
+        return np.floor(np.maximum(allocation, 0.0))
 
     if available_prbs <= total_claim / 2.0:
         low, high = 0.0, float(np.max(claims / (2.0 * weights)))
@@ -171,9 +174,12 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
                 low = middle
             else:
                 high = middle
-        return np.minimum(
-            claims / 2.0, ((low + high) / 2.0) * weights
-        )
+        return np.floor(np.maximum(
+            np.minimum(
+                claims / 2.0, ((low + high) / 2.0) * weights
+            ),
+            0.0,
+        ))
 
     target_loss = total_claim - available_prbs
     low, high = 0.0, float(np.max(claims * weights / 2.0))
@@ -183,9 +189,12 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
             low = middle
         else:
             high = middle
-    return claims - np.minimum(
-        claims / 2.0, ((low + high) / 2.0) / weights
-    )
+    return np.floor(np.maximum(
+        claims - np.minimum(
+            claims / 2.0, ((low + high) / 2.0) / weights
+        ),
+        0.0,
+    ))
 
 
 def simulate_pool(
@@ -418,7 +427,8 @@ def main():
             "Corridor 2": source_claims_c2,
         },
         "monte_carlo_realizations": N_REALIZATIONS,
-        "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS",
+        "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS, floored to integer PRBs",
+        "integer_prb_allocation": True,
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),

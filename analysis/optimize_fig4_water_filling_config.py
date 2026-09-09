@@ -81,7 +81,8 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
             allocation[gue_idx] = np.maximum(
                 claims[gue_idx], water_level
             )
-        return allocation
+        # Match algo/prb_allocation.py: PRB allocations are floored to integers.
+        return np.floor(np.maximum(allocation, 0.0))
 
     if available_prbs <= total_claim / 2.0:
         low, high = 0.0, float(np.max(claims / (2.0 * weights)))
@@ -91,9 +92,12 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
                 low = middle
             else:
                 high = middle
-        return np.minimum(
-            claims / 2.0, ((low + high) / 2.0) * weights
-        )
+        return np.floor(np.maximum(
+            np.minimum(
+                claims / 2.0, ((low + high) / 2.0) * weights
+            ),
+            0.0,
+        ))
 
     target_loss = total_claim - available_prbs
     low, high = 0.0, float(np.max(claims * weights / 2.0))
@@ -103,9 +107,12 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
             low = middle
         else:
             high = middle
-    return claims - np.minimum(
-        claims / 2.0, ((low + high) / 2.0) / weights
-    )
+    return np.floor(np.maximum(
+        claims - np.minimum(
+            claims / 2.0, ((low + high) / 2.0) / weights
+        ),
+        0.0,
+    ))
 
 
 def evenly_select(users, count):

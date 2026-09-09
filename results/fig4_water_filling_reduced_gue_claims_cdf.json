@@ -15,7 +15,7 @@
     "gue_count_c1": 8,
     "gue_count_c2": 8,
     "gue_claim_c1": 11.0,
-    "gue_claim_c2": 17.0,
+    "gue_claim_c2": 20.0,
     "uav_cap_c1": 25.0,
     "uav_cap_c2": 20.0,
     "uav_count_c1": 7,
@@ -28,7 +28,7 @@
   },
   "gue_claims_prbs": {
     "Corridor 1": 11.0,
-    "Corridor 2": 17.0
+    "Corridor 2": 20.0
   },
   "uav_count_by_corridor": {
     "Corridor 1": 7,
@@ -251,79 +251,80 @@
       "3": [
         {
           "id": 151,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 158,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 165,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 172,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 179,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 186,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 193,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         },
         {
           "id": 200,
-          "claim_prbs": 17.0
+          "claim_prbs": 20.0
         }
       ]
     }
   },
   "source_claims_retained_for_selected_users": {
     "Corridor 1": {
-      "151": 1.0,
-      "158": 1.0,
-      "165": 1.0,
-      "172": 1.0,
-      "179": 1.0,
-      "186": 1.0,
-      "193": 1.0,
-      "200": 1.0,
-      "951": 1.0,
-      "958": 1.0,
-      "965": 1.0,
-      "972": 1.0,
-      "979": 1.0,
-      "986": 1.0,
-      "993": 1.0,
-      "1000": 1.0,
-      "1151": 1.0,
-      "1158": 1.0,
-      "1165": 1.0,
-      "1172": 1.0,
-      "1179": 1.0,
-      "1186": 1.0,
-      "1193": 1.0,
-      "1200": 1.0
+      "151": 11.0,
+      "158": 11.0,
+      "165": 11.0,
+      "172": 11.0,
+      "179": 11.0,
+      "186": 11.0,
+      "193": 11.0,
+      "200": 11.0,
+      "951": 11.0,
+      "958": 11.0,
+      "965": 11.0,
+      "972": 11.0,
+      "979": 11.0,
+      "986": 11.0,
+      "993": 11.0,
+      "1000": 11.0,
+      "1151": 11.0,
+      "1158": 11.0,
+      "1165": 11.0,
+      "1172": 11.0,
+      "1179": 11.0,
+      "1186": 11.0,
+      "1193": 11.0,
+      "1200": 11.0
     },
     "Corridor 2": {
-      "151": 1.0,
-      "158": 1.0,
-      "165": 1.0,
-      "172": 1.0,
-      "179": 1.0,
-      "186": 1.0,
-      "193": 1.0,
-      "200": 1.0
+      "151": 20.0,
+      "158": 20.0,
+      "165": 20.0,
+      "172": 20.0,
+      "179": 20.0,
+      "186": 20.0,
+      "193": 20.0,
+      "200": 20.0
     }
   },
   "monte_carlo_realizations": 1000,
-  "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS",
+  "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS, floored to integer PRBs",
+  "integer_prb_allocation": true,
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
   "outputs": [
     "results/fig4_water_filling_reduced_gue_claims_cdf.png",
@@ -336,26 +337,26 @@
     "Corridor 2 UAVs": 7000
   },
   "mean_throughput_mbps": {
-    "Corridor 1 GUEs": 2.8643487868971778,
+    "Corridor 1 GUEs": 2.836057978186811,
     "Corridor 1 UAVs": 13.181384296623744,
-    "Corridor 2 GUEs": 3.2483394033514252,
-    "Corridor 2 UAVs": 19.659514046849537
+    "Corridor 2 GUEs": 3.4327036314680313,
+    "Corridor 2 UAVs": 18.164263430612536
   },
   "search_best_config": {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
     "gue_claim_c1": 11,
-    "gue_claim_c2": 17,
+    "gue_claim_c2": 20,
     "uav_cap_c1": 25,
     "uav_cap_c2": 20,
     "uav_count_c1": 7,
     "uav_count_c2": 7
   },
   "search_best_means_mbps": {
-    "Corridor 1 GUEs": 2.5201574479581668,
+    "Corridor 1 GUEs": 2.495467360876127,
     "Corridor 1 UAVs": 13.272058103679763,
-    "Corridor 2 GUEs": 2.7942879694817138,
-    "Corridor 2 UAVs": 20.005674243050958
+    "Corridor 2 GUEs": 2.946348798227682,
+    "Corridor 2 UAVs": 18.456588717065166
   },
-  "search_best_objective_geomean_mbps": 6.575784552053181
+  "search_best_objective_geomean_mbps": 6.514505279728686
 }
