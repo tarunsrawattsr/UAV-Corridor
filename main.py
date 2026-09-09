@@ -22,6 +22,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from matplotlib.lines import Line2D
+from matplotlib.markers import MarkerStyle
+from matplotlib.colors import to_rgb
 from mpl_toolkits.mplot3d import Axes3D
 import numpy as np
 
@@ -44,6 +47,27 @@ from algo.prb_allocation import prballocation
 
 RESULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
+
+# Fonts sized to stay readable when figures are viewed at ~135% zoom
+FS_LABEL = 16
+FS_TICK = 14
+FS_LEGEND = 14
+FS_TITLE = 16
+FS_ANNOT = 12
+plt.rcParams.update({
+    "font.size": FS_TICK,
+    "axes.labelsize": FS_LABEL,
+    "axes.titlesize": FS_TITLE,
+    "xtick.labelsize": FS_TICK,
+    "ytick.labelsize": FS_TICK,
+    "legend.fontsize": FS_LEGEND,
+    "legend.title_fontsize": FS_LEGEND,
+})
+
+# Corridor identity colors from fig4_water_filling_cdf (GUE solid lines)
+C1_COLOR = "navy"
+C2_COLOR = "forestgreen"
+C_BOTH = tuple(0.5 * (np.array(to_rgb(C1_COLOR)) + np.array(to_rgb(C2_COLOR))))
 
 
 def refresh_state(umac, model):
@@ -173,37 +197,53 @@ refresh_state(umac, model)
 # 3. Figures
 # ======================================================================
 
-# ---- Fig 1: deployment (Active BS Sites & 2 UAV Corridors) ------------
-fig, ax = plt.subplots(figsize=(8.5, 8.5))
+# ---- Fig 1: deployment (all 19 sites & 2 UAV corridors) ------------
+fig, ax = plt.subplots(figsize=(10.4, 9.0))
 
-# Corridor-serving sites plus nearby sites; labeled consecutively Site 1..N
+# Consecutive labels Site 1–7 on corridor-serving + nearby sites
 # (original 1-based hexagonal IDs, left-to-right on the grid)
 sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
 site_display_id = {orig: i for i, orig in enumerate(sites_to_keep, 1)}
-site_coords = [SITES[i-1] for i in sites_to_keep]
-site_x = [pt[0] for pt in site_coords]
-site_y = [pt[1] for pt in site_coords]
 
-ax.scatter(site_x, site_y, color="black", s=65, zorder=3, label="Base Stations")
+c1_orig_sites = {b // 3 + 1 for b in serving_c1}
+c2_orig_sites = {b // 3 + 1 for b in serving_c2}
+
+for orig_id, (sx, sy) in enumerate(SITES, start=1):
+    in_c1 = orig_id in c1_orig_sites
+    in_c2 = orig_id in c2_orig_sites
+    if in_c1 and in_c2:
+        ax.scatter(sx, sy, s=110, c=[C1_COLOR], marker=MarkerStyle("o", fillstyle="left"),
+                   edgecolors="black", linewidths=0.9, zorder=5)
+        ax.scatter(sx, sy, s=110, c=[C2_COLOR], marker=MarkerStyle("o", fillstyle="right"),
+                   edgecolors="black", linewidths=0.9, zorder=5)
+    elif in_c1:
+        ax.scatter(sx, sy, s=110, c=C1_COLOR, edgecolors="black", linewidths=0.9, zorder=5,
+                   label="Corridor 1 serving" if orig_id == min(c1_orig_sites - c2_orig_sites) else None)
+    elif in_c2:
+        ax.scatter(sx, sy, s=110, c=C2_COLOR, edgecolors="black", linewidths=0.9, zorder=5,
+                   label="Corridor 2 serving" if orig_id == min(c2_orig_sites - c1_orig_sites) else None)
+    else:
+        ax.scatter(sx, sy, s=70, c="black", zorder=3,
+                   label="Base Stations" if orig_id == 1 else None)
 
 for site_id in sites_to_keep:
     sx, sy = SITES[site_id - 1]
-    offset_x, offset_y = 0, 30
+    offset_x, offset_y = 0, 36
     ha, va = "center", "bottom"
     if site_id == 8:
-        offset_x, offset_y = 35, 10
+        offset_x, offset_y = 40, 12
         ha = "left"
     elif site_id == 7:
-        offset_x, offset_y = 35, -10
+        offset_x, offset_y = 40, -12
         ha = "left"
     elif site_id == 13:
-        offset_x, offset_y = 0, -35
+        offset_x, offset_y = 0, -42
         va = "top"
     elif site_id == 5:
-        offset_x, offset_y = -35, 10
+        offset_x, offset_y = -40, 12
         ha = "right"
-    ax.text(sx + offset_x, sy + offset_y, f"Site {site_display_id[site_id]}", fontsize=10,
-            ha=ha, va=va, color="black", zorder=4)
+    ax.text(sx + offset_x, sy + offset_y, f"Site {site_display_id[site_id]}", fontsize=FS_ANNOT,
+            ha=ha, va=va, color="black", zorder=6, fontweight="bold")
 
 for corridor_id, corridor in enumerate(umac.corridors):
     x0, x1, y0, y1 = corridor.coord
@@ -212,27 +252,36 @@ for corridor_id, corridor in enumerate(umac.corridors):
                              alpha=0.25, edgecolor="darkgreen",
                              linewidth=2, zorder=2)
     ax.add_patch(rect)
-    
     if corridor_id == 0:
-        # Corridor 1: text on its left tilted by 90 degrees, no height
-        ax.text(x0 - 40, (y0 + y1) / 2, "Corridor 1",
+        ax.text(x0 - 48, (y0 + y1) / 2, "Corridor 1",
                 rotation=90, ha="center", va="center",
-                fontsize=11.5, fontweight="bold", color="darkgreen")
+                fontsize=FS_LABEL, fontweight="bold", color="darkgreen")
     else:
-        # Corridor 2: text on top, no height
-        ax.text((x0 + x1) / 2, y1 + 35, "Corridor 2",
+        ax.text((x0 + x1) / 2, y1 + 40, "Corridor 2",
                 ha="center", va="bottom",
-                fontsize=11.5, fontweight="bold", color="darkgreen")
+                fontsize=FS_LABEL, fontweight="bold", color="darkgreen")
 
-ax.plot([], [], color="darkgreen", linewidth=2.5, label="UAV Corridors")
+# Legend handles (split marker for the dual-serving site)
+h_bs = Line2D([0], [0], marker="o", color="w", markerfacecolor="black",
+              markeredgecolor="black", markersize=9, label="Base Stations")
+h_c1 = Line2D([0], [0], marker="o", color="w", markerfacecolor=C1_COLOR,
+              markeredgecolor="black", markersize=10, label="Corridor 1 serving")
+h_c2 = Line2D([0], [0], marker="o", color="w", markerfacecolor=C2_COLOR,
+              markeredgecolor="black", markersize=10, label="Corridor 2 serving")
+h_both = Line2D([0], [0], marker="o", color="w", markerfacecolor=C_BOTH,
+                markeredgecolor="black", markersize=10, label="Serves both corridors")
+h_corr = Line2D([0], [0], color="darkgreen", linewidth=2.5, label="UAV Corridors")
 
-ax.set_xlim(-1050, 750)
-ax.set_ylim(-700, 1100)
+ax.set_xlim(-1200, 1200)
+ax.set_ylim(-1200, 1200)
 ax.set_aspect("equal")
-ax.set_xlabel("x (m)", fontsize=11)
-ax.set_ylabel("y (m)", fontsize=11)
+ax.set_xlabel("x (m)", fontsize=FS_LABEL)
+ax.set_ylabel("y (m)", fontsize=FS_LABEL)
+ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.grid(alpha=0.3)
-ax.legend(loc="upper right", fontsize=10, framealpha=0.95)
+ax.legend(handles=[h_bs, h_c1, h_c2, h_both, h_corr],
+          loc="center left", bbox_to_anchor=(1.02, 0.5),
+          fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150)
@@ -293,20 +342,20 @@ for bs in umac.basestations:
                  arrowprops=dict(arrowstyle="-|>", color=col, lw=lw, mutation_scale=12), zorder=4)
     if is_serving:
         ax1.text(bx + 1.25*dx, by + 1.25*dy, f"BS{bs.ID}\n({tilt_deg:+.0f}°)",
-                 fontsize=7.5, ha='center', va='center', fontweight='bold', color='darkred',
+                 fontsize=FS_ANNOT, ha='center', va='center', fontweight='bold', color='darkred',
                  bbox=dict(boxstyle='round,pad=0.15', facecolor='white', alpha=0.8, edgecolor='none'))
 
 sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
 sm.set_array([])
 cbar = fig.colorbar(sm, ax=ax1, fraction=0.046, pad=0.04)
-cbar.set_label(r"Optimized Vertical Tilt $\theta_b^*$ (deg, $+$ = uptilt)", fontsize=9.5)
+cbar.set_label(r"Optimized Vertical Tilt $\theta_b^*$ (deg, $+$ = uptilt)", fontsize=FS_LABEL)
 
 ax1.set_xlim(-1250, 1250)
 ax1.set_ylim(-1250, 1250)
 ax1.set_aspect("equal")
-ax1.set_xlabel("x (m)", fontsize=10)
-ax1.set_ylabel("y (m)", fontsize=10)
-ax1.set_title("(a) Optimized 3-Sector Antenna Tilts Across Network", fontsize=11)
+ax1.set_xlabel("x (m)", fontsize=FS_LABEL)
+ax1.set_ylabel("y (m)", fontsize=FS_LABEL)
+ax1.set_title("(a) Optimized 3-Sector Antenna Tilts Across Network", fontsize=FS_LABEL)
 ax1.grid(alpha=0.3)
 
 # Panel (b): Tilt distribution comparison (Corridor-serving vs Ground-serving)
@@ -318,10 +367,10 @@ ax2.hist([ground_tilts, serving_tilts], bins=np.arange(-18, 16, 3), stacked=True
          color=["tab:blue", "tab:red"], edgecolor="black", alpha=0.85)
 
 ax2.axvline(0, color="gray", linestyle="--", linewidth=1.2, label="Horizon ($\\theta=0^\\circ$)")
-ax2.set_xlabel(r"Optimized Vertical Tilt $\theta_b^*$ (deg)", fontsize=10)
-ax2.set_ylabel("Base Station Count", fontsize=10)
-ax2.set_title("(b) Vertical Tilt Adaptation by Service Role", fontsize=11)
-ax2.legend(fontsize=9, loc="upper left")
+ax2.set_xlabel(r"Optimized Vertical Tilt $\theta_b^*$ (deg)", fontsize=FS_LABEL)
+ax2.set_ylabel("Base Station Count", fontsize=FS_LABEL)
+ax2.set_title("(b) Vertical Tilt Adaptation by Service Role", fontsize=FS_LABEL)
+ax2.legend(fontsize=FS_LEGEND, loc="upper left")
 ax2.grid(alpha=0.3)
 
 fig.tight_layout()
@@ -472,11 +521,11 @@ for (utype, reg), st in c2_styles.items():
 
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
-ax.set_xlabel("Throughput (Mbps)", fontsize=11)
-ax.set_ylabel("CDF", fontsize=11)
-ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Differentiated Claims, Max 50 Mbps)", fontsize=11)
+ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_ylabel("CDF", fontsize=FS_LABEL)
+ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Differentiated Claims, Max 50 Mbps)", fontsize=FS_LABEL)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8, loc="lower right", ncol=2)
+ax.legend(fontsize=FS_LEGEND, loc="lower right", ncol=2)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
 plt.close(fig)
@@ -495,10 +544,10 @@ for label, data, st in wf_items:
         ax.plot(np.asarray(x), y, label=label, **st)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
-ax.set_xlabel("Throughput (Mbps)", fontsize=11)
-ax.set_ylabel("CDF", fontsize=11)
+ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_ylabel("CDF", fontsize=FS_LABEL)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=9.5, loc="lower right")
+ax.legend(fontsize=FS_LEGEND, loc="lower right")
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
@@ -600,10 +649,10 @@ for label, data, st in all_wf_items:
         ax.plot(np.asarray(x), y, label=label, **st)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
-ax.set_xlabel("Throughput (Mbps)", fontsize=11)
-ax.set_ylabel("CDF", fontsize=11)
+ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_ylabel("CDF", fontsize=FS_LABEL)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=9, loc="lower right")
+ax.legend(fontsize=FS_LEGEND, loc="lower right")
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.png"), dpi=150)
@@ -637,13 +686,13 @@ if c2_uav_def:
     ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
             label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps)")
 
-ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=13)
-ax.set_ylabel("CDF", fontsize=13)
-ax.tick_params(axis='both', which='major', labelsize=12)
+ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_ylabel("CDF", fontsize=FS_LABEL)
+ax.tick_params(axis='both', which='major', labelsize=FS_TICK)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.grid(True, linestyle="--", alpha=0.5)
-ax.legend(fontsize=10.5, loc="lower right", framealpha=0.95, edgecolor="gray")
+ax.legend(fontsize=FS_LEGEND, loc="lower right", framealpha=0.95, edgecolor="gray")
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150)
@@ -686,12 +735,12 @@ ax.bar(xidx_5 + width_5, equal_split_5, width_5, label=r"Equal split $N_{slice}/
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max UAV PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_5)
-ax.set_xticklabels(user_labels_5, fontsize=10)
+ax.set_xticklabels(user_labels_5, fontsize=FS_TICK)
 # No title; label users by the serving site (BS 38 is original Site 13 → display Site 6)
-ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=11)
-ax.set_ylabel("PRBs", fontsize=11)
+ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=FS_LABEL)
+ax.set_ylabel("PRBs", fontsize=FS_LABEL)
 ax.set_ylim(0, max(claims_5) * 1.25)
-ax.legend(fontsize=9.5, loc="upper right")
+ax.legend(fontsize=FS_LEGEND, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 
 fig.tight_layout()
@@ -734,11 +783,11 @@ ax.bar(xidx_5 + width_5, equal_split_wf, width_5, label=r"Equal split $N_{slice}
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max UAV PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_5)
-ax.set_xticklabels(user_labels_5, fontsize=10)
-ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=11)
-ax.set_ylabel("PRBs", fontsize=11)
+ax.set_xticklabels(user_labels_5, fontsize=FS_TICK)
+ax.set_xlabel(f"Users Associated with Serving Site {site_display_id[13]} (6 Ground Users + 4 UAVs)", fontsize=FS_LABEL)
+ax.set_ylabel("PRBs", fontsize=FS_LABEL)
 ax.set_ylim(0, max(max(alloc_wf), max(equal_split_wf)) * 1.18)
-ax.legend(fontsize=9.5, loc="upper right")
+ax.legend(fontsize=FS_LEGEND, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 
 fig.tight_layout()
@@ -773,13 +822,13 @@ ax.plot(np.r_[x_g[0], x_g], np.r_[0.0, y_g], drawstyle="steps-post",
 ax.plot(np.r_[x_u[0], x_u], np.r_[0.0, y_u], drawstyle="steps-post",
         color="darkorchid", linestyle="--", linewidth=2.2,
         label=fr"Site {site_display_id[13]} UAVs ($R_{{min}}^{{u,1}}={r_min_c1/1e6:.0f}$ Mbps)")
-ax.set_xlabel("Throughput (Mbps)", fontsize=13)
-ax.set_ylabel("CDF", fontsize=13)
-ax.tick_params(axis="both", which="major", labelsize=12)
+ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_ylabel("CDF", fontsize=FS_LABEL)
+ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.grid(True, linestyle="--", alpha=0.5)
-ax.legend(fontsize=10.5, loc="lower right", framealpha=0.95, edgecolor="gray")
+ax.legend(fontsize=FS_LEGEND, loc="lower right", framealpha=0.95, edgecolor="gray")
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.eps"), format="eps", dpi=300)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.png"), dpi=150)
@@ -803,16 +852,16 @@ rects1 = ax1.bar(xpos - w/2, b_rates, w, label=r"Baseline ($\theta=0^\circ$)", c
 rects2 = ax1.bar(xpos + w/2, o_rates, w, label=r"Algorithm 3 ($\theta^*$)", color="tab:blue", edgecolor="black")
 
 for r1, r2, b_val, o_val in zip(rects1, rects2, b_rates, o_rates):
-    ax1.text(r1.get_x() + r1.get_width()/2, b_val + 0.25, f"{b_val:.2f}", ha='center', va='bottom', fontsize=8.5)
+    ax1.text(r1.get_x() + r1.get_width()/2, b_val + 0.25, f"{b_val:.2f}", ha='center', va='bottom', fontsize=FS_ANNOT)
     gain = ((o_val - b_val)/b_val*100) if b_val > 0 else 0
-    ax1.text(r2.get_x() + r2.get_width()/2, o_val + 0.25, f"{o_val:.2f}\n(+{gain:.0f}%)", ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='tab:blue')
+    ax1.text(r2.get_x() + r2.get_width()/2, o_val + 0.25, f"{o_val:.2f}\n(+{gain:.0f}%)", ha='center', va='bottom', fontsize=FS_ANNOT, fontweight='bold', color='tab:blue')
 
 ax1.set_xticks(xpos)
-ax1.set_xticklabels(rate_labels, fontsize=9.5)
-ax1.set_ylabel("Throughput (Mbps)", fontsize=10)
+ax1.set_xticklabels(rate_labels, fontsize=FS_TICK)
+ax1.set_ylabel("Throughput (Mbps)", fontsize=FS_LABEL)
 ax1.set_ylim(0, max(o_rates) * 1.3)
-ax1.set_title("(a) Throughput Performance Gains", fontsize=11)
-ax1.legend(fontsize=9, loc="upper left")
+ax1.set_title("(a) Throughput Performance Gains", fontsize=FS_LABEL)
+ax1.legend(fontsize=FS_LEGEND, loc="upper left")
 ax1.grid(axis="y", linestyle="--", alpha=0.4)
 
 # Subplot (b): Network QoS & Deficit
@@ -825,15 +874,15 @@ rects3 = ax2.bar(xpos2 - w/2, b_qos, w, label=r"Baseline ($\theta=0^\circ$)", co
 rects4 = ax2.bar(xpos2 + w/2, o_qos, w, label=r"Algorithm 3 ($\theta^*$)", color="tab:green", edgecolor="black")
 
 for r3, r4, b_v, o_v in zip(rects3, rects4, b_qos, o_qos):
-    ax2.text(r3.get_x() + r3.get_width()/2, b_v + 1.0, f"{b_v:.1f}", ha='center', va='bottom', fontsize=8.5)
-    ax2.text(r4.get_x() + r4.get_width()/2, o_v + 1.0, f"{o_v:.1f}", ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='tab:green')
+    ax2.text(r3.get_x() + r3.get_width()/2, b_v + 1.0, f"{b_v:.1f}", ha='center', va='bottom', fontsize=FS_ANNOT)
+    ax2.text(r4.get_x() + r4.get_width()/2, o_v + 1.0, f"{o_v:.1f}", ha='center', va='bottom', fontsize=FS_ANNOT, fontweight='bold', color='tab:green')
 
 ax2.set_xticks(xpos2)
-ax2.set_xticklabels(qos_labels, fontsize=9.5)
-ax2.set_ylabel("Value", fontsize=10)
+ax2.set_xticklabels(qos_labels, fontsize=FS_TICK)
+ax2.set_ylabel("Value", fontsize=FS_LABEL)
 ax2.set_ylim(0, max(max(b_qos), max(o_qos)) * 1.25)
-ax2.set_title("(b) Reliability & Deficit Reduction", fontsize=11)
-ax2.legend(fontsize=9, loc="upper right")
+ax2.set_title("(b) Reliability & Deficit Reduction", fontsize=FS_LABEL)
+ax2.legend(fontsize=FS_LEGEND, loc="upper right")
 ax2.grid(axis="y", linestyle="--", alpha=0.4)
 
 fig.tight_layout()
@@ -842,7 +891,7 @@ plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
-DELAY_SWEEP_MS = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500]
+DELAY_SWEEP_MS = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500]
 N_DELAY_REAL = 100
 R_EVAL_UAV = 5.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
@@ -996,14 +1045,15 @@ bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
 y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
-ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=8.5)
+ax.set_xticklabels(DELAY_SWEEP_MS, rotation=30, fontsize=FS_TICK)
 ax.set_yticks(np.arange(n_bs))
-ax.set_yticklabels(y_site_labels, fontsize=9.5)
+ax.set_yticklabels(y_site_labels, fontsize=FS_TICK)
+ax.tick_params(axis="z", labelsize=FS_TICK)
 ax.set_zlim(0, 105)
 
-ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=10.5, labelpad=11)
-ax.set_ylabel("Serving BS Site", fontsize=10.5, labelpad=14)
-ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=10.5, labelpad=7)
+ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=FS_LABEL, labelpad=14)
+ax.set_ylabel("Serving BS Site", fontsize=FS_LABEL, labelpad=16)
+ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=FS_LABEL, labelpad=10)
 ax.view_init(elev=24, azim=-42)
 
 fig.subplots_adjust(left=0.06, right=0.94, top=0.98, bottom=0.08)
@@ -1064,19 +1114,19 @@ ax_a.axvspan(40, F_demo/2.0, color="tab:red", alpha=0.20, label=r"Scarcity ($N_b
 ax_a.axvspan(F_demo/2.0, F_demo, color="tab:orange", alpha=0.20, label=r"Relative Abundance ($F_b/2 < N_b < F_b$)")
 ax_a.axvspan(F_demo, 320, color="tab:blue", alpha=0.20, label=r"Water-Filling ($N_b \geq F_b$)")
 ax_a.axvline(F_demo/2.0, color="tab:red", linestyle="--", linewidth=1.5)
-ax_a.text(F_demo/2.0 + 2, 0.75, r"$F_b/2=109.5$", fontsize=8.5, color="darkred")
+ax_a.text(F_demo/2.0 + 2, 0.75, r"$F_b/2=109.5$", fontsize=FS_ANNOT, color="darkred")
 ax_a.axvline(F_demo, color="tab:blue", linestyle="--", linewidth=1.5)
-ax_a.text(F_demo + 2, 0.75, r"$F_b=219.0$", fontsize=8.5, color="darkblue")
+ax_a.text(F_demo + 2, 0.75, r"$F_b=219.0$", fontsize=FS_ANNOT, color="darkblue")
 
 gue_curve = [solve_algo2_demo(b)[0][0] for b in budget_x]
 uav_curve = [solve_algo2_demo(b)[0][6] for b in budget_x]
 ax_a.plot(budget_x, gue_curve, color="tab:blue", lw=2.2, label=r"GUE Allocation $n_g$ ($c_g=24$)")
 ax_a.plot(budget_x, uav_curve, color="tab:purple", lw=2.2, linestyle="-.", label=r"UAV Allocation $n_u$ ($c_u=15$)")
 
-ax_a.set_xlabel("Total Available PRB Budget $N_b$", fontsize=10)
-ax_a.set_ylabel("Allocated PRBs $n_e$", fontsize=10)
-ax_a.set_title(r"(a) Algorithm 2 Allocation Regimes vs PRB Supply $N_b$ ($F_b=219$)", fontsize=11)
-ax_a.legend(fontsize=8.5, loc="upper left")
+ax_a.set_xlabel("Total Available PRB Budget $N_b$", fontsize=FS_LABEL)
+ax_a.set_ylabel("Allocated PRBs $n_e$", fontsize=FS_LABEL)
+ax_a.set_title(r"(a) Algorithm 2 Allocation Regimes vs PRB Supply $N_b$ ($F_b=219$)", fontsize=FS_LABEL)
+ax_a.legend(fontsize=FS_LEGEND, loc="upper left")
 ax_a.grid(alpha=0.3)
 
 def draw_regime_panel(ax, N_b, panel_letter, regime_name, param_name):
@@ -1091,10 +1141,10 @@ def draw_regime_panel(ax, N_b, panel_letter, regime_name, param_name):
     ax.bar(xidx + 1.5*w, eq_split, w, label=r"Equal split $N_b/|U|$", color="gold", edgecolor="black")
     
     ax.set_xticks(xidx)
-    ax.set_xticklabels(user_labels_demo, fontsize=8.5)
-    ax.set_ylabel("PRBs", fontsize=10)
-    ax.set_title(f"({panel_letter}) {regime_name} ($N_b={N_b}$, $F_b={F_demo:.0f}$, {param_name}={param:.2f})", fontsize=10.5)
-    ax.legend(fontsize=8, loc="upper right", ncol=2)
+    ax.set_xticklabels(user_labels_demo, fontsize=FS_TICK)
+    ax.set_ylabel("PRBs", fontsize=FS_LABEL)
+    ax.set_title(f"({panel_letter}) {regime_name} ($N_b={N_b}$, $F_b={F_demo:.0f}$, {param_name}={param:.2f})", fontsize=FS_LABEL)
+    ax.legend(fontsize=FS_LEGEND, loc="upper right", ncol=2)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.set_ylim(0, max(max(alloc), max(eq_split), max(demo_claims)) * 1.25)
 
@@ -1129,9 +1179,9 @@ for r in scen_order:
     ax.set_xlim(0, 50)
     ax.set_xlabel("User downlink throughput (Mbps)")
     ax.set_ylabel("CDF")
-    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\nCDF of downlink throughput ({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=10)
+    ax.set_title(f"({SCEN_NICE[r][0]}) {SCEN_NICE[r][1]}\nCDF of downlink throughput ({MONTE_CARLO_REALIZATIONS} realizations)", fontsize=FS_TICK)
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=8)
+    ax.legend(fontsize=FS_LEGEND)
     ax.set_xlim(0, 50)
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
@@ -1169,12 +1219,12 @@ ax.bar(xidx_demo + 1.5*w_demo, equal_split_10, w_demo, label=r"Equal split $N_b/
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_demo)
-ax.set_xticklabels(user_labels_demo, fontsize=9.5)
-ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=10.5)
-ax.set_ylabel("PRBs", fontsize=10.5)
+ax.set_xticklabels(user_labels_demo, fontsize=FS_TICK)
+ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=FS_LABEL)
+ax.set_ylabel("PRBs", fontsize=FS_LABEL)
 ax.set_ylim(0, max(claims_10) * 1.25)
-ax.set_title(f"Talmudic Scarcity Scenario ($F_b={F_b_10:.0f} > N_b={N_b_10:.0f},\\; N_b \\leq F_b/2,\\; \\lambda^*={lam_star_10:.2f}$)", fontsize=12, pad=10)
-ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.set_title(f"Talmudic Scarcity Scenario ($F_b={F_b_10:.0f} > N_b={N_b_10:.0f},\\; N_b \\leq F_b/2,\\; \\lambda^*={lam_star_10:.2f}$)", fontsize=FS_TITLE, pad=10)
+ax.legend(fontsize=FS_LEGEND, loc="upper right", ncol=2)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig10_scarcity_prb_allocation.png"), dpi=150)
@@ -1204,12 +1254,12 @@ ax.bar(xidx_demo + 1.5*w_demo, equal_split_13, w_demo, label=r"Equal split $N_b/
 ax.axhline(UAV_MAX_PRBS, color="red", linestyle="--", linewidth=1.2, label=f"Max User PRB Cap ($n_a^{{max}}={UAV_MAX_PRBS}$)")
 
 ax.set_xticks(xidx_demo)
-ax.set_xticklabels(user_labels_demo, fontsize=9.5)
-ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=10.5)
-ax.set_ylabel("PRBs", fontsize=10.5)
+ax.set_xticklabels(user_labels_demo, fontsize=FS_TICK)
+ax.set_xlabel("Sample Users (6 Active GUEs + 5 Active UAVs)", fontsize=FS_LABEL)
+ax.set_ylabel("PRBs", fontsize=FS_LABEL)
 ax.set_ylim(0, max(claims_10) * 1.25)
-ax.set_title(f"Talmudic Relative Abundance Scenario ($F_b={F_b_10:.0f} > N_b={N_b_13:.0f},\\; N_b > F_b/2,\\; \\mu^*={mu_star_13:.2f}$)", fontsize=12, pad=10)
-ax.legend(fontsize=9, loc="upper right", ncol=2)
+ax.set_title(f"Talmudic Relative Abundance Scenario ($F_b={F_b_10:.0f} > N_b={N_b_13:.0f},\\; N_b > F_b/2,\\; \\mu^*={mu_star_13:.2f}$)", fontsize=FS_TITLE, pad=10)
+ax.legend(fontsize=FS_LEGEND, loc="upper right", ncol=2)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig13_relative_abundance_prb_allocation.png"), dpi=150)
@@ -1232,11 +1282,11 @@ for r in scen_order:
     else:
         ax.set_title(r"Talmudic relative abundance ($F_b > N_b, N_b > F_b/2$)")
     ax.set_xticks(DELAY_SWEEP_MS)
-    ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=9)
+    ax.set_xticklabels(DELAY_SWEEP_MS, rotation=45, fontsize=FS_TICK)
     ax.set_yticks([0, 20, 40, 60, 80, 100])
     ax.set_ylim(-2, 102)
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=9, loc="best", frameon=True, framealpha=0.95, edgecolor="0.8")
+    ax.legend(fontsize=FS_LEGEND, loc="best", frameon=True, framealpha=0.95, edgecolor="0.8")
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png"), dpi=150)
     plt.close(fig)
