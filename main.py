@@ -25,6 +25,7 @@ import matplotlib.patches as patches
 from matplotlib.lines import Line2D
 from matplotlib.markers import MarkerStyle
 from matplotlib.colors import to_rgb
+from matplotlib.legend_handler import HandlerTuple
 from mpl_toolkits.mplot3d import Axes3D
 import numpy as np
 
@@ -200,77 +201,34 @@ refresh_state(umac, model)
 # ---- Fig 1: deployment (all 19 sites & 2 UAV corridors) ------------
 fig, ax = plt.subplots(figsize=(10.4, 9.0))
 
-# Consecutive labels Site 1–7 on corridor-serving + nearby sites
-# (original 1-based hexagonal IDs, left-to-right on the grid)
+# Consecutive Site 1–7 IDs (used by fig5 / fig7); not drawn on this map
 sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
 site_display_id = {orig: i for i, orig in enumerate(sites_to_keep, 1)}
 
-c1_orig_sites = {b // 3 + 1 for b in serving_c1}
-c2_orig_sites = {b // 3 + 1 for b in serving_c2}
+ax.scatter([pt[0] for pt in SITES], [pt[1] for pt in SITES],
+           s=80, c="black", zorder=3, label="Base Stations")
 
-for orig_id, (sx, sy) in enumerate(SITES, start=1):
-    in_c1 = orig_id in c1_orig_sites
-    in_c2 = orig_id in c2_orig_sites
-    if in_c1 and in_c2:
-        ax.scatter(sx, sy, s=110, c=[C1_COLOR], marker=MarkerStyle("o", fillstyle="left"),
-                   edgecolors="black", linewidths=0.9, zorder=5)
-        ax.scatter(sx, sy, s=110, c=[C2_COLOR], marker=MarkerStyle("o", fillstyle="right"),
-                   edgecolors="black", linewidths=0.9, zorder=5)
-    elif in_c1:
-        ax.scatter(sx, sy, s=110, c=C1_COLOR, edgecolors="black", linewidths=0.9, zorder=5,
-                   label="Corridor 1 serving" if orig_id == min(c1_orig_sites - c2_orig_sites) else None)
-    elif in_c2:
-        ax.scatter(sx, sy, s=110, c=C2_COLOR, edgecolors="black", linewidths=0.9, zorder=5,
-                   label="Corridor 2 serving" if orig_id == min(c2_orig_sites - c1_orig_sites) else None)
-    else:
-        ax.scatter(sx, sy, s=70, c="black", zorder=3,
-                   label="Base Stations" if orig_id == 1 else None)
-
-for site_id in sites_to_keep:
-    sx, sy = SITES[site_id - 1]
-    offset_x, offset_y = 0, 36
-    ha, va = "center", "bottom"
-    if site_id == 8:
-        offset_x, offset_y = 40, 12
-        ha = "left"
-    elif site_id == 7:
-        offset_x, offset_y = 40, -12
-        ha = "left"
-    elif site_id == 13:
-        offset_x, offset_y = 0, -42
-        va = "top"
-    elif site_id == 5:
-        offset_x, offset_y = -40, 12
-        ha = "right"
-    ax.text(sx + offset_x, sy + offset_y, f"Site {site_display_id[site_id]}", fontsize=FS_ANNOT,
-            ha=ha, va=va, color="black", zorder=6, fontweight="bold")
-
+corridor_face = [C1_COLOR, C2_COLOR]
 for corridor_id, corridor in enumerate(umac.corridors):
     x0, x1, y0, y1 = corridor.coord
+    col = corridor_face[corridor_id]
     rect = patches.Rectangle((x0, y0), x1 - x0, y1 - y0,
-                             fill=True, facecolor="tab:green",
-                             alpha=0.25, edgecolor="darkgreen",
-                             linewidth=2, zorder=2)
+                             fill=True, facecolor=col, alpha=0.4,
+                             edgecolor=col, linewidth=2, zorder=2)
     ax.add_patch(rect)
     if corridor_id == 0:
         ax.text(x0 - 48, (y0 + y1) / 2, "Corridor 1",
                 rotation=90, ha="center", va="center",
-                fontsize=FS_LABEL, fontweight="bold", color="darkgreen")
+                fontsize=FS_LABEL, fontweight="bold", color=col)
     else:
         ax.text((x0 + x1) / 2, y1 + 40, "Corridor 2",
                 ha="center", va="bottom",
-                fontsize=FS_LABEL, fontweight="bold", color="darkgreen")
+                fontsize=FS_LABEL, fontweight="bold", color=col)
 
-# Legend handles (split marker for the dual-serving site)
 h_bs = Line2D([0], [0], marker="o", color="w", markerfacecolor="black",
               markeredgecolor="black", markersize=9, label="Base Stations")
-h_c1 = Line2D([0], [0], marker="o", color="w", markerfacecolor=C1_COLOR,
-              markeredgecolor="black", markersize=10, label="Corridor 1 serving")
-h_c2 = Line2D([0], [0], marker="o", color="w", markerfacecolor=C2_COLOR,
-              markeredgecolor="black", markersize=10, label="Corridor 2 serving")
-h_both = Line2D([0], [0], marker="o", color="w", markerfacecolor=C_BOTH,
-                markeredgecolor="black", markersize=10, label="Serves both corridors")
-h_corr = Line2D([0], [0], color="darkgreen", linewidth=2.5, label="UAV Corridors")
+h_c1 = patches.Patch(facecolor=C1_COLOR, edgecolor=C1_COLOR, alpha=0.4)
+h_c2 = patches.Patch(facecolor=C2_COLOR, edgecolor=C2_COLOR, alpha=0.4)
 
 ax.set_xlim(-1200, 1200)
 ax.set_ylim(-1200, 1200)
@@ -279,12 +237,14 @@ ax.set_xlabel("x (m)", fontsize=FS_LABEL)
 ax.set_ylabel("y (m)", fontsize=FS_LABEL)
 ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.grid(alpha=0.3)
-ax.legend(handles=[h_bs, h_c1, h_c2, h_both, h_corr],
-          loc="center left", bbox_to_anchor=(1.02, 0.5),
-          fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0)
+ax.legend(handles=[h_bs, (h_c1, h_c2)],
+          labels=["Base Stations", "UAV Corridors"],
+          loc="upper left", bbox_to_anchor=(1.02, 1.0),
+          fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0,
+          handler_map={tuple: HandlerTuple(ndivide=None)})
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300, bbox_inches="tight")
+fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # ---- Fig 2: Algorithm 3 convergence -------------------------------------
@@ -891,7 +851,7 @@ plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
-DELAY_SWEEP_MS = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500]
+DELAY_SWEEP_MS = list(range(25, 501, 25))  # 25, 50, ..., 500 ms
 N_DELAY_REAL = 100
 R_EVAL_UAV = 5.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
@@ -1044,8 +1004,11 @@ ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
 bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
 y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
 
-ax.set_xticks(np.arange(n_delays))
-ax.set_xticklabels(DELAY_SWEEP_MS, rotation=30, fontsize=FS_TICK)
+# Bars every 25 ms; label a sparse readable subset
+_xtick_ms = {25, 100, 200, 300, 400, 500}
+xtick_idx = [i for i, d in enumerate(DELAY_SWEEP_MS) if d in _xtick_ms]
+ax.set_xticks(xtick_idx)
+ax.set_xticklabels([DELAY_SWEEP_MS[i] for i in xtick_idx], rotation=0, fontsize=FS_TICK)
 ax.set_yticks(np.arange(n_bs))
 ax.set_yticklabels(y_site_labels, fontsize=FS_TICK)
 ax.tick_params(axis="z", labelsize=FS_TICK)
