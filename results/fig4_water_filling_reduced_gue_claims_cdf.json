@@ -189,7 +189,11 @@
     ]
   },
   "monte_carlo_realizations": 1000,
-  "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
+  "allocation": "fixed pooled physical PRB budget; water-filling when feasible and Talmudic fallback when total claim exceeds the budget",
+  "pooled_prb_budget": {
+    "Corridor 1": 825,
+    "Corridor 2": 550
+  },
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
   "outputs": [
     "results/fig4_water_filling_reduced_gue_claims_cdf.png",
@@ -202,9 +206,9 @@
     "Corridor 2 UAVs": 10000
   },
   "mean_throughput_mbps": {
-    "Corridor 1 GUEs": 0.8166125190341099,
-    "Corridor 1 UAVs": 20.13480696790055,
-    "Corridor 2 GUEs": 3.037164090486545,
-    "Corridor 2 UAVs": 35.262556645392664
+    "Corridor 1 GUEs": 0.36149963712949756,
+    "Corridor 1 UAVs": 16.302527407069842,
+    "Corridor 2 GUEs": 0.5510656553073051,
+    "Corridor 2 UAVs": 15.050455781936407
   }
 }
