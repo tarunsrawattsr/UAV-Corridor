@@ -1,0 +1,66 @@
+{
+  "serving_bs_corridor_1": [
+    3,
+    34,
+    38
+  ],
+  "corridor1_heights_m": [
+    25.0,
+    50.0,
+    100.0,
+    150.0
+  ],
+  "reference_gue_count_per_serving_bs": 50,
+  "reduced_gue_count_per_serving_bs": 10,
+  "gue_claim_multiplier": 5.0,
+  "monte_carlo_realizations": 1000,
+  "unsatisfied_definition": "allocated GUE PRBs < increased GUE claim",
+  "unsatisfied_gue_pct": [
+    [
+      99.9,
+      100.0,
+      100.0
+    ],
+    [
+      30.4,
+      98.2,
+      99.6
+    ],
+    [
+      4.4,
+      69.6,
+      81.6
+    ],
+    [
+      13.2,
+      60.2,
+      54.0
+    ]
+  ],
+  "mean_total_claim_per_bs": [
+    [
+      19990.733023399203,
+      7706.301225038517,
+      25459.58465492455
+    ],
+    [
+      272.705023399204,
+      1308.4572250385188,
+      1720.8136549245507
+    ],
+    [
+      121.69402339920401,
+      542.4502250385186,
+      555.3496549245506
+    ],
+    [
+      168.34602339920394,
+      452.69322503851873,
+      345.28765492455045
+    ]
+  ],
+  "outputs": [
+    "results/fig4_gue_unsatisfied_vs_corridor1_height.png",
+    "results/fig4_gue_unsatisfied_vs_corridor1_height.eps"
+  ]
+}
