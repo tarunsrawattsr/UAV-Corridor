@@ -15,7 +15,8 @@
   "gue_claim_multiplier": 5.0,
   "monte_carlo_realizations": 1000,
   "unsatisfied_definition": "allocated GUE PRBs < increased GUE claim",
-  "unsatisfied_gue_pct": [
+  "aggregation_definition": "100 * total unsatisfied GUEs across all C1 serving BSs / total GUEs across all C1 serving BSs",
+  "per_bs_unsatisfied_gue_pct": [
     [
       99.9,
       100.0,
@@ -36,6 +37,24 @@
       60.2,
       54.0
     ]
+  ],
+  "total_unsatisfied_gues": [
+    29990,
+    22820,
+    15560,
+    12740
+  ],
+  "total_gues": [
+    30000,
+    30000,
+    30000,
+    30000
+  ],
+  "aggregate_unsatisfied_gue_pct": [
+    99.96666666666667,
+    76.06666666666666,
+    51.86666666666667,
+    42.46666666666667
   ],
   "mean_total_claim_per_bs": [
     [

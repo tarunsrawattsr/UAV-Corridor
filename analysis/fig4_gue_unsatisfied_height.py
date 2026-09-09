@@ -6,6 +6,8 @@ only ten of its fifty adjusted GUEs are retained and each retained GUE claim
 is multiplied by five.  The fixed per-cell 275-PRB budget is then allocated
 with the same water-filling / Talmudic allocation rules used by the model.
 A GUE is counted as unsatisfied when its allocated PRBs are below its claim.
+For each height, the final bar pools the unsatisfied-GUE count and total-GUE
+count across all Corridor-1 serving BSs before computing the percentage.
 
 The requested prompt did not specify a reduction or claim multiplier, so the
 choices above are explicit, editable experiment parameters rather than hidden
@@ -323,6 +325,9 @@ def run_height_sweep(state):
     sweep_rng_state = copy.deepcopy(umac.rng.bit_generator.state)
     result = np.zeros((len(CORRIDOR1_HEIGHTS_M), len(serving_c1)))
     mean_total_claim = np.zeros_like(result)
+    aggregate_unsatisfied_pct = []
+    aggregate_unsatisfied_count = []
+    aggregate_gue_count = []
 
     for height_idx, height_m in enumerate(CORRIDOR1_HEIGHTS_M):
         c1._height = float(height_m)
@@ -400,27 +405,36 @@ def run_height_sweep(state):
                 np.mean(claim_sums[bs_id])
             )
 
-    return result, mean_total_claim, serving_c1
+        total_failures = int(sum(failures.values()))
+        total_gues = int(sum(gue_trials.values()))
+        aggregate_unsatisfied_count.append(total_failures)
+        aggregate_gue_count.append(total_gues)
+        aggregate_unsatisfied_pct.append(100.0 * total_failures / total_gues)
+
+    return (
+        result,
+        mean_total_claim,
+        serving_c1,
+        aggregate_unsatisfied_pct,
+        aggregate_unsatisfied_count,
+        aggregate_gue_count,
+    )
 
 
-def save_figure(matrix, serving_c1):
+def save_figure(aggregate_unsatisfied_pct):
     os.makedirs(RESULTS_DIR, exist_ok=True)
     x = np.arange(len(CORRIDOR1_HEIGHTS_M), dtype=float)
-    width = 0.8 / max(len(serving_c1), 1)
-    colors = ["darkorchid", "mediumorchid", "plum", "tab:blue"]
 
     fig, ax = plt.subplots(figsize=(9.0, 6.0))
-    for idx, bs_id in enumerate(serving_c1):
-        bars = ax.bar(
-            x + (idx - (len(serving_c1) - 1) / 2.0) * width,
-            matrix[:, idx],
-            width=width * 0.92,
-            color=colors[idx % len(colors)],
-            edgecolor="black",
-            linewidth=0.8,
-            label=f"BS {bs_id}",
-        )
-        ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=9)
+    bars = ax.bar(
+        x,
+        aggregate_unsatisfied_pct,
+        width=0.62,
+        color="darkorchid",
+        edgecolor="black",
+        linewidth=0.8,
+    )
+    ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=10)
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"{int(h)}" for h in CORRIDOR1_HEIGHTS_M])
@@ -428,7 +442,6 @@ def save_figure(matrix, serving_c1):
     ax.set_ylabel("Unsatisfied GUEs (%)")
     ax.set_ylim(0.0, 105.0)
     ax.grid(axis="y", linestyle="--", alpha=0.35)
-    ax.legend(loc="upper right", framealpha=0.95)
     fig.tight_layout()
     fig.savefig(OUTPUT_EPS, format="eps", dpi=300)
     fig.savefig(OUTPUT_PNG, dpi=150)
@@ -437,8 +450,15 @@ def save_figure(matrix, serving_c1):
 
 def main():
     state = make_reference_state()
-    matrix, mean_claims, serving_c1 = run_height_sweep(state)
-    save_figure(matrix, serving_c1)
+    (
+        per_bs_matrix,
+        mean_claims,
+        serving_c1,
+        aggregate_unsatisfied_pct,
+        aggregate_unsatisfied_count,
+        aggregate_gue_count,
+    ) = run_height_sweep(state)
+    save_figure(aggregate_unsatisfied_pct)
 
     report = {
         "serving_bs_corridor_1": [int(bs_id) for bs_id in serving_c1],
@@ -448,7 +468,11 @@ def main():
         "gue_claim_multiplier": GUE_CLAIM_MULTIPLIER,
         "monte_carlo_realizations": N_REALIZATIONS,
         "unsatisfied_definition": "allocated GUE PRBs < increased GUE claim",
-        "unsatisfied_gue_pct": matrix.tolist(),
+        "aggregation_definition": "100 * total unsatisfied GUEs across all C1 serving BSs / total GUEs across all C1 serving BSs",
+        "per_bs_unsatisfied_gue_pct": per_bs_matrix.tolist(),
+        "total_unsatisfied_gues": aggregate_unsatisfied_count,
+        "total_gues": aggregate_gue_count,
+        "aggregate_unsatisfied_gue_pct": aggregate_unsatisfied_pct,
         "mean_total_claim_per_bs": mean_claims.tolist(),
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
@@ -459,12 +483,16 @@ def main():
         json.dump(report, handle, indent=2)
 
     print("Serving Corridor-1 BSs:", serving_c1)
-    for height, row in zip(CORRIDOR1_HEIGHTS_M, matrix):
-        values = ", ".join(
-            f"BS {bs_id}: {value:.2f}%"
-            for bs_id, value in zip(serving_c1, row)
+    for height, failed, total, percentage in zip(
+        CORRIDOR1_HEIGHTS_M,
+        aggregate_unsatisfied_count,
+        aggregate_gue_count,
+        aggregate_unsatisfied_pct,
+    ):
+        print(
+            f"{height:.0f} m: {failed}/{total} unsatisfied GUEs "
+            f"= {percentage:.2f}%"
         )
-        print(f"{height:.0f} m: {values}")
     print(f"Saved {OUTPUT_PNG}")
 
 
