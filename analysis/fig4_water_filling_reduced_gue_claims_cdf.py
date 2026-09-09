@@ -4,10 +4,8 @@ The reference Algorithm 3 simulation is run once at the reference Corridor-1
 height of 150 m.  Each serving BS contributes 10 GUEs instead of its previous
 20 (and instead of the original 50).  The retained users and claims are read
 from the previous JSON report, keeping every other entry so each retained
-claim remains unchanged.  Allocation uses the fixed pooled PRB budget; the
-water-filling case is used when feasible and the repository's deficit allocator
-is used when total demand exceeds that budget. The same 1,000 Monte-Carlo
-channel realizations as fig4_water_filling_cdf are used.
+claim remains unchanged.  Water-filling is then evaluated with the same 1,000
+Monte-Carlo channel realizations as fig4_water_filling_cdf.
 
 The figure has no title.  It retains the CDF style of fig4 and pools all
 serving-BS GUE samples within each corridor, leaving four curves total: one
@@ -117,77 +115,38 @@ def select_gues_from_claim_report(adjusted_gues, serving_bs_ids):
     return selected, claim_overrides
 
 
-def water_filling_allocation(claims, is_uav, available_prbs, weights):
-    """Allocate a fixed pooled PRB budget.
-
-    Water-filling is used when the total claim is feasible. If the fixed
-    budget is smaller than total demand, water-filling cannot satisfy the
-    claims; the same Talmudic scarcity/relative-abundance rules used by the
-    repository allocator are then used so the returned allocation never
-    exceeds the physical budget.
-    """
+def water_filling_allocation(claims, is_uav, available_prbs):
+    """Return the water-filling allocation used in main.py's fig4 code."""
     claims = np.asarray(claims, dtype=float)
     is_uav = np.asarray(is_uav, dtype=bool)
-    weights = np.asarray(weights, dtype=float)
     allocation = np.zeros(len(claims), dtype=float)
     uav_idx = np.flatnonzero(is_uav)
     gue_idx = np.flatnonzero(~is_uav)
+
+    for idx in uav_idx:
+        allocation[idx] = claims[idx]
+
     total_claim = float(np.sum(claims))
-    available_prbs = float(available_prbs)
-
-    if total_claim <= available_prbs:
-        # Feasible water-filling: UAV claims are protected first and the
-        # remaining physical PRBs are water-filled across GUE claims.
-        allocation[uav_idx] = claims[uav_idx]
-        remaining = available_prbs - float(np.sum(claims[uav_idx]))
-        if len(gue_idx) == 0:
-            return allocation
-
-        sorted_claims = np.sort(claims[gue_idx])
-        water_levels = [
-            (remaining - np.sum(sorted_claims[k:])) / k
-            for k in range(1, len(gue_idx) + 1)
-        ]
-        k_star = 0
-        for k in range(1, len(gue_idx) + 1):
-            if sorted_claims[k - 1] <= water_levels[k - 1]:
-                k_star = k
-        water_level = (
-            (remaining - np.sum(sorted_claims[k_star:])) / k_star
-            if k_star else 0.0
-        )
-        allocation[gue_idx] = np.maximum(
-            claims[gue_idx], water_level
-        )
+    water_budget = max(total_claim * 1.25, float(available_prbs))
+    remaining = water_budget - float(np.sum(claims[uav_idx]))
+    if len(gue_idx) == 0:
         return allocation
 
-    # Infeasible fixed-budget case. These are the same two deficit regimes
-    # implemented by algo/prb_allocation.py, including user priorities.
-    if available_prbs <= total_claim / 2.0:
-        low, high = 0.0, float(np.max(claims / (2.0 * weights)))
-        for _ in range(60):
-            middle = (low + high) / 2.0
-            if np.sum(np.minimum(claims / 2.0, middle * weights)) < available_prbs:
-                low = middle
-            else:
-                high = middle
-        return np.minimum(
-            claims / 2.0, ((low + high) / 2.0) * weights
-        )
-
-    target_loss = total_claim - available_prbs
-    # For x_e = c_e - min(c_e / 2, mu / w_e), the upper bound must
-    # satisfy mu / w_e >= c_e / 2, hence mu >= c_e * w_e / 2.
-    low, high = 0.0, float(np.max(claims * weights / 2.0))
-    for _ in range(60):
-        middle = (low + high) / 2.0
-        if np.sum(np.minimum(claims / 2.0, middle / weights)) < target_loss:
-            low = middle
-        else:
-            high = middle
-    return claims - np.minimum(
-        claims / 2.0, ((low + high) / 2.0) / weights
+    sorted_claims = np.sort(claims[gue_idx])
+    water_levels = [
+        (remaining - np.sum(sorted_claims[k:])) / k
+        for k in range(1, len(gue_idx) + 1)
+    ]
+    k_star = 0
+    for k in range(1, len(gue_idx) + 1):
+        if sorted_claims[k - 1] <= water_levels[k - 1]:
+            k_star = k
+    water_level = (
+        (remaining - np.sum(sorted_claims[k_star:])) / k_star
+        if k_star else 0.0
     )
+    allocation[gue_idx] = np.maximum(claims[gue_idx], water_level)
+    return allocation
 
 
 def simulate_pool(
@@ -218,7 +177,6 @@ def simulate_pool(
         umac._register_geometry(user)
 
     user_index = {id(user): i for i, user in enumerate(pool_users)}
-    weights = np.asarray([user.priority for user in pool_users], dtype=float)
     claim_overrides = claim_overrides or {}
     base_claims = {
         id(gue): float(
@@ -279,7 +237,7 @@ def simulate_pool(
                 is_uav.append(True)
 
         allocation = water_filling_allocation(
-            claims, is_uav, n_total, weights
+            claims, is_uav, n_total
         )
         for idx, user in enumerate(pool_users):
             throughput_mbps = (
@@ -418,11 +376,7 @@ def main():
         "gue_selection_policy": "retain entries 1, 3, 5, ..., 19 from the previous report",
         "gue_claims_by_bs": gue_claims_by_bs,
         "monte_carlo_realizations": N_REALIZATIONS,
-        "allocation": "fixed pooled physical PRB budget; water-filling when feasible and Talmudic fallback when total claim exceeds the budget",
-        "pooled_prb_budget": {
-            "Corridor 1": int(len(serving_c1) * PRB_COUNT),
-            "Corridor 2": int(len(serving_c2) * PRB_COUNT),
-        },
+        "allocation": "water-filling with max(1.25 * total claim, pooled PRB budget)",
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
