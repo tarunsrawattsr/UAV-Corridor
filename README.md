@@ -25,7 +25,7 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 
 | File | Content |
 |---|---|
-| `fig1_system_model.png` | **Network Topology**: All 19 sites are shown, but only sites containing corridor-serving base stations are annotated with their site numbers. Corridor 1 / Corridor 2 are filled with the fig4 water-filling UAV colors (dark orchid / dark orange, $\alpha=0.4$). |
+| `fig1_system_model.png` | **Network Topology**: All 19 sites are shown and annotated with only their numeric site identifiers. The legend is positioned at the top right. Corridor 1 / Corridor 2 are filled with the fig4 water-filling UAV colors (dark orchid / dark orange, $\alpha=0.4$). |
 | `fig2_convergence.png` | **Algorithm 3 Convergence**: Evolution of tilt change ($\Delta \theta$), user association switches, and PRB changes across outer iterations. |
 | `fig3_tilts.png` | **Optimized Antennas Tilts ($\theta^*$)**: Color-coded site map of vertical tilt angles (corridor sectors uptilted up to $+12^\circ$, outer sectors downtilted down to $-16^\circ$). |
 | `fig4_throughput_cdf.png` | **Multi-BS Serving Corridors Throughput CDF**: Monte-Carlo CDF (1,000 realizations) considering all serving BSs pooled ($N_b = \sum N_b, F_b = \sum c_i$) for Corridor 1 and Corridor 2 separately; x-axis capped at 100 Mbps. |
@@ -36,7 +36,7 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 | `fig5_prb_allocation.png` | **Per-cell PRB Allocation**: Claims vs. allocated vs. equal split on a representative cell. |
 | `fig5_water_filling_prb_allocation.png` | **Reduced optimized water-filling PRB allocation**: One Corridor-2 serving BS with 12 associated GUEs and 4 associated UAVs, varied claims totaling 262 PRBs, and compact grouped bars using the best configuration and channel context from the reduced Fig. 4 optimization. |
 | `fig6_baseline_vs_optimized.png` | **Macro KPIs**: Baseline ($\theta = 0^\circ$) vs. Proposed Algorithm ($\theta^*$). |
-| `fig7_uav_unsatisfied_vs_delay.png` | **3D Bar Plot**: % Unsatisfied UAVs across delay deadlines ($D_{\text{cell}} \in [25, 100]\text{ ms}$) on the X-axis, serving sites on the Y-axis, and % unsatisfied on the Z-axis. Only serving-site numbers are annotated in the system-model figure. |
+| `fig7_uav_unsatisfied_vs_delay.png` | **3D Bar Plot**: % Unsatisfied UAVs across delay deadlines ($D_{\text{cell}} \in [25, 100]\text{ ms}$) on the X-axis, serving sites on the Y-axis, and % unsatisfied on the Z-axis. The system-model figure annotates every deployment site with its numeric identifier. |
 | `fig8_alloc_regimes.png` | **Talmudic Allocation Regimes**: Distribution and breakdown of cells across Absolute Abundance, Talmudic Scarcity, and Talmudic Relative Abundance. |
 | `fig9` to `fig14` | **Scenario Demonstrations**: Detailed Throughput CDFs, PRB slices, and % unsatisfied sweeps for Talmudic Scarcity and Relative Abundance regimes. |
 | `fig15_10uav_uav_unsatisfied_vs_delay.png` | **High-Density UAV Analysis**: Dedicated evaluation for congested corridor scenarios. |

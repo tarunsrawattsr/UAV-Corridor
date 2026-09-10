@@ -50,8 +50,8 @@ RESULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 # Use consistent large typography across every generated figure.
-FS_LABEL = 18
-FS_TICK = 18
+FS_LABEL = 20
+FS_TICK = 20
 FS_LEGEND = 16
 FS_TITLE = 16
 FS_ANNOT = 12
@@ -224,25 +224,63 @@ for orig_id, (sx, sy) in enumerate(SITES, start=1):
     else:
         ax.scatter(sx, sy, s=80, c="black", zorder=3)
 
-# Label only the deployment sites that contain corridor-serving base stations.
-# Do not annotate non-serving sites on the system-model map.
-serving_site_numbers = sorted({bs_id // 3 + 1 for bs_id in all_serving_bs})
-for site_number in serving_site_numbers:
-    sx, sy = SITES[site_number - 1]
-    # Site 13 sits immediately below Corridor 2; place its label below the
-    # site marker so the annotation does not enter the corridor rectangle.
-    label_y = sy - 36 if site_number == 13 else sy + 18
-    label_va = "top" if site_number == 13 else "bottom"
-    ax.text(
-        sx + 18,
-        label_y,
-        f"Site {site_number}",
+# Annotate every deployment site with only its numeric site identifier.  The
+# candidate offsets keep labels clear of corridor rectangles, nearby labels,
+# and the top-right legend while retaining a visible link to each marker.
+label_offsets = [
+    (22, 22, "left", "bottom"),
+    (22, -42, "left", "top"),
+    (-22, 22, "right", "bottom"),
+    (-22, -42, "right", "top"),
+    (58, 0, "left", "center"),
+    (-58, 0, "right", "center"),
+    (0, 58, "center", "bottom"),
+    (0, -58, "center", "top"),
+    (-180, -80, "right", "top"),
+    (-180, 80, "right", "bottom"),
+    (180, -80, "left", "top"),
+    (180, 80, "left", "bottom"),
+]
+corridor_bounds = [
+    tuple(float(value) for value in corridor.coord)
+    for corridor in umac.corridors
+]
+placed_label_points = []
+for site_number, (sx, sy) in enumerate(SITES, start=1):
+    chosen = None
+    for dx, dy, ha, va in label_offsets:
+        tx, ty = float(sx + dx), float(sy + dy)
+        # Keep a conservative text-sized buffer outside each corridor.
+        in_corridor_buffer = any(
+            xmin - 45 <= tx <= xmax + 45
+            and ymin - 42 <= ty <= ymax + 42
+            for xmin, xmax, ymin, ymax in corridor_bounds
+        )
+        near_existing_label = any(
+            np.hypot(tx - px, ty - py) < 72
+            for px, py in placed_label_points
+        )
+        # Reserve the top-right data region for the legend.
+        in_legend_buffer = tx > 350 and ty > 650
+        if not in_corridor_buffer and not near_existing_label and not in_legend_buffer:
+            chosen = (tx, ty, ha, va)
+            break
+    if chosen is None:
+        chosen = (float(sx - 180), float(sy - 80), "right", "top")
+    tx, ty, ha, va = chosen
+    placed_label_points.append((tx, ty))
+    ax.annotate(
+        str(site_number),
+        xy=(sx, sy),
+        xytext=(tx, ty),
+        textcoords="data",
         fontsize=FS_TICK,
         fontweight="bold",
         color="black",
-        ha="left",
-        va=label_va,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.75, pad=1.5),
+        ha=ha,
+        va=va,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.78, pad=1.5),
+        arrowprops=dict(arrowstyle="-", color="0.35", linewidth=0.6),
         zorder=7,
     )
 
@@ -277,7 +315,7 @@ ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.grid(alpha=0.3)
 ax.legend(handles=[h_bs, (h_c1, h_c2)],
           labels=["Base Stations", "UAV Corridors"],
-          loc="upper left", bbox_to_anchor=(1.02, 1.0),
+          loc="upper right", bbox_to_anchor=(1.0, 1.0),
           fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0,
           handler_map={tuple: HandlerTuple(ndivide=None)})
 fig.tight_layout()
