@@ -50,8 +50,8 @@ RESULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 # Use consistent large typography across every generated figure.
-FS_LABEL = 20
-FS_TICK = 20
+FS_LABEL = 18
+FS_TICK = 18
 FS_LEGEND = 16
 FS_TITLE = 16
 FS_ANNOT = 12
