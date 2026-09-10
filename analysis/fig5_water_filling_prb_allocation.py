@@ -3,13 +3,15 @@
 The Fig. 4 optimizer evaluates a deterministic reference deployment with 100
 paired channel realizations. This figure reuses that exact context and the
 best configuration written by the optimizer, but reduces the view to one
-serving BS, six associated GUEs, and four associated UAVs.
+serving BS, twelve associated GUEs, and four associated UAVs.
 
 The chosen BS is Corridor 2's serving BS 3. It is the only Corridor 2
 serving BS in the optimized reference state and has all seven selected C2 UAVs,
-so four UAVs can be shown without mixing serving-BS budgets. The six GUEs are
-evenly selected from the same 15-user candidate bank used by the optimizer;
+so four UAVs can be shown without mixing serving-BS budgets. The twelve GUEs
+are evenly selected from the same 15-user candidate bank used by the optimizer;
 the first paired channel realization is used for the representative snapshot.
+The GUE and UAV claims are deliberately varied while keeping every claim
+positive and the combined claim total at or below the 275-PRB BS budget.
 The allocator is imported from the optimizer so the 275-PRB budget, water-
 filling calculation, Talmudic fallback, and integer PRB flooring are identical
 to the Fig. 4 optimization.
@@ -33,7 +35,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from config import PRB_BANDWIDTH, PRB_COUNT, UAV_CORRIDOR_MIN_RATES
+from config import PRB_COUNT
 from optimize_fig4_water_filling_config import (
     build_context,
     evenly_select,
@@ -53,8 +55,13 @@ OUTPUT_JSON = os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.json"
 # the seven selected UAVs associated with it. The IDs are 0-based corridor
 # IDs, while BS IDs are the deployment IDs.
 CORRIDOR_ID = 1
-GUE_COUNT = 6
-UAV_COUNT = 4
+GUE_CLAIMS_PRB = np.asarray(
+    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 18],
+    dtype=float,
+)
+GUE_COUNT = len(GUE_CLAIMS_PRB)
+UAV_CLAIMS_PRB = np.asarray([14, 16, 18, 20], dtype=float)
+UAV_COUNT = len(UAV_CLAIMS_PRB)
 REALIZATION_INDEX = 0
 
 
@@ -110,18 +117,24 @@ def representative_allocation():
     claims = []
     is_uav = []
     weights = []
-    for index, user in enumerate(selected_users):
+    gue_index = 0
+    uav_index = 0
+    for user in selected_users:
         if user.usertype == "GroundUser":
-            claims.append(float(config["gue_claim_c2"]))
+            claims.append(float(GUE_CLAIMS_PRB[gue_index]))
             is_uav.append(False)
+            gue_index += 1
         else:
-            requested = int(np.ceil(
-                UAV_CORRIDOR_MIN_RATES[CORRIDOR_ID]
-                / (PRB_BANDWIDTH * max(eta[index], 1.0e-3))
-            ))
-            claims.append(float(min(requested, config["uav_cap_c2"])))
+            uav_claim = float(UAV_CLAIMS_PRB[uav_index])
+            if uav_claim > config["uav_cap_c2"]:
+                raise RuntimeError("Representative UAV claim exceeds the C2 UAV cap")
+            claims.append(uav_claim)
             is_uav.append(True)
+            uav_index += 1
         weights.append(int(user.priority))
+
+    if gue_index != GUE_COUNT or uav_index != UAV_COUNT:
+        raise RuntimeError("Claim vectors do not match the selected user counts")
 
     allocations = fixed_budget_allocation(
         claims,
@@ -172,9 +185,10 @@ def plot_allocation(data):
     allocations = data["allocations"]
     equal_split = np.full(len(users), PRB_COUNT / len(users), dtype=float)
     x = np.arange(len(users))
-    width = 0.27
+    # Tight grouped bars keep the expanded 16-user view compact.
+    width = 0.20
 
-    fig, ax = plt.subplots(figsize=(10.5, 5.2))
+    fig, ax = plt.subplots(figsize=(13.0, 5.6))
     ax.bar(
         x - width,
         claims,
@@ -214,7 +228,7 @@ def plot_allocation(data):
     ax.set_xticklabels(labels, fontsize=18)
     ax.set_xlabel(
         f"Users associated with serving BS {data['serving_bs_id']} "
-        "(6 GUEs + 4 UAVs)",
+        "(12 GUEs + 4 UAVs)",
         fontsize=18,
     )
     ax.set_ylabel("PRBs", fontsize=18)
@@ -245,6 +259,11 @@ def write_report(data):
         "total_claim_prbs": data["total_claim"],
         "total_allocated_prbs": data["total_allocation"],
         "equal_split_prbs_per_user": PRB_COUNT / len(users),
+        "claim_design": {
+            "gue_claims_prbs": GUE_CLAIMS_PRB.tolist(),
+            "uav_claims_prbs": UAV_CLAIMS_PRB.tolist(),
+            "total_claim_prbs": float(np.sum(GUE_CLAIMS_PRB) + np.sum(UAV_CLAIMS_PRB)),
+        },
         "best_config": data["config"],
         "users": [
             {

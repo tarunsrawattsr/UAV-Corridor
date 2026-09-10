@@ -5,10 +5,16 @@
   "serving_bs_id": 3,
   "selected_gue_ids": [
     151,
+    155,
     161,
+    165,
+    169,
     172,
     179,
+    183,
+    186,
     189,
+    197,
     200
   ],
   "selected_uav_ids": [
@@ -21,9 +27,32 @@
   "physical_prb_budget": 275,
   "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
   "allocation_regime": "water-filling",
-  "total_claim_prbs": 200.0,
-  "total_allocated_prbs": 272.0,
-  "equal_split_prbs_per_user": 27.5,
+  "total_claim_prbs": 262.0,
+  "total_allocated_prbs": 265.0,
+  "equal_split_prbs_per_user": 17.1875,
+  "claim_design": {
+    "gue_claims_prbs": [
+      11.0,
+      12.0,
+      13.0,
+      14.0,
+      15.0,
+      16.0,
+      17.0,
+      18.0,
+      19.0,
+      20.0,
+      21.0,
+      18.0
+    ],
+    "uav_claims_prbs": [
+      14.0,
+      16.0,
+      18.0,
+      20.0
+    ],
+    "total_claim_prbs": 262.0
+  },
   "best_config": {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
@@ -42,58 +71,118 @@
       "priority": 2,
       "sinr_db": -22.28131492676136,
       "spectral_efficiency": 0.008506717852205291,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "claim_prbs": 11.0,
+      "allocated_prbs": 11
     },
     {
       "label": "G2",
+      "type": "GUE",
+      "id": 155,
+      "priority": 3,
+      "sinr_db": -18.84813474481749,
+      "spectral_efficiency": 0.018687246636445082,
+      "claim_prbs": 12.0,
+      "allocated_prbs": 12
+    },
+    {
+      "label": "G3",
       "type": "GUE",
       "id": 161,
       "priority": 1,
       "sinr_db": -27.037181229919412,
       "spectral_efficiency": 0.002851196816218609,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "claim_prbs": 13.0,
+      "allocated_prbs": 13
     },
     {
-      "label": "G3",
+      "label": "G4",
+      "type": "GUE",
+      "id": 165,
+      "priority": 1,
+      "sinr_db": -30.134483551953423,
+      "spectral_efficiency": 0.0013980275912056654,
+      "claim_prbs": 14.0,
+      "allocated_prbs": 14
+    },
+    {
+      "label": "G5",
+      "type": "GUE",
+      "id": 169,
+      "priority": 3,
+      "sinr_db": -9.582426684470203,
+      "spectral_efficiency": 0.15067976360954624,
+      "claim_prbs": 15.0,
+      "allocated_prbs": 15
+    },
+    {
+      "label": "G6",
       "type": "GUE",
       "id": 172,
       "priority": 1,
       "sinr_db": -0.18705962031390905,
       "spectral_efficiency": 0.9692646052836517,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "claim_prbs": 16.0,
+      "allocated_prbs": 16
     },
     {
-      "label": "G4",
+      "label": "G7",
       "type": "GUE",
       "id": 179,
       "priority": 4,
       "sinr_db": 10.782859468760797,
       "spectral_efficiency": 3.697694594891421,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "claim_prbs": 17.0,
+      "allocated_prbs": 17
     },
     {
-      "label": "G5",
+      "label": "G8",
+      "type": "GUE",
+      "id": 183,
+      "priority": 1,
+      "sinr_db": -8.709078054828435,
+      "spectral_efficiency": 0.18220234517161388,
+      "claim_prbs": 18.0,
+      "allocated_prbs": 18
+    },
+    {
+      "label": "G9",
+      "type": "GUE",
+      "id": 186,
+      "priority": 3,
+      "sinr_db": -27.405509856724407,
+      "spectral_efficiency": 0.0026195651844888933,
+      "claim_prbs": 19.0,
+      "allocated_prbs": 20
+    },
+    {
+      "label": "G10",
       "type": "GUE",
       "id": 189,
       "priority": 1,
       "sinr_db": -29.65876814939896,
       "spectral_efficiency": 0.0015597785110479008,
       "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "allocated_prbs": 21
     },
     {
-      "label": "G6",
+      "label": "G11",
+      "type": "GUE",
+      "id": 197,
+      "priority": 3,
+      "sinr_db": -14.216729454925051,
+      "spectral_efficiency": 0.053629596545534224,
+      "claim_prbs": 21.0,
+      "allocated_prbs": 22
+    },
+    {
+      "label": "G12",
       "type": "GUE",
       "id": 200,
       "priority": 4,
       "sinr_db": -16.704552876647117,
       "spectral_efficiency": 0.030487536882043774,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 32
+      "claim_prbs": 18.0,
+      "allocated_prbs": 18
     },
     {
       "label": "U1",
@@ -102,8 +191,8 @@
       "priority": 4,
       "sinr_db": -0.9033238552598432,
       "spectral_efficiency": 0.857749076782179,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 20
+      "claim_prbs": 14.0,
+      "allocated_prbs": 14
     },
     {
       "label": "U2",
@@ -112,8 +201,8 @@
       "priority": 3,
       "sinr_db": 9.522603899094463,
       "spectral_efficiency": 3.3160034361517106,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 20
+      "claim_prbs": 16.0,
+      "allocated_prbs": 16
     },
     {
       "label": "U3",
@@ -122,8 +211,8 @@
       "priority": 4,
       "sinr_db": 8.275743466343709,
       "spectral_efficiency": 2.9491938618324984,
-      "claim_prbs": 20.0,
-      "allocated_prbs": 20
+      "claim_prbs": 18.0,
+      "allocated_prbs": 18
     },
     {
       "label": "U4",
