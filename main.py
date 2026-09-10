@@ -227,7 +227,7 @@ for orig_id, (sx, sy) in enumerate(SITES, start=1):
 
 # Annotate every deployment site with only its numeric site identifier.  The
 # candidate offsets keep labels clear of corridor rectangles, nearby labels,
-# and the top-right legend while retaining a visible link to each marker.
+# and the top-right legend without drawing leader lines.
 label_offsets = [
     (22, 22, "left", "bottom"),
     (22, -42, "left", "top"),
@@ -246,17 +246,21 @@ corridor_bounds = [
     tuple(float(value) for value in corridor.coord)
     for corridor in umac.corridors
 ]
-# Sites 8 and 13 sit immediately below Corridor 2. Move their labels to
-# opposite sides of the corridor so neither the text nor its leader line
-# enters the corridor rectangle.
+# Keep the corridor-adjacent site labels in explicit, unobstructed positions:
+# 8 to the right of its marker, 13 below its marker, and 16 to its right.
 site_label_overrides = {
-    8: (-390.0, 430.0, "right", "center"),
-    13: (590.0, 430.0, "left", "center"),
+    8: (40.0, 0.0, "left", "center"),
+    13: (0.0, -42.0, "center", "top"),
+    16: (60.0, 0.0, "left", "center"),
 }
 placed_label_points = []
 for site_number, (sx, sy) in enumerate(SITES, start=1):
-    chosen = site_label_overrides.get(site_number)
-    if chosen is None:
+    override = site_label_overrides.get(site_number)
+    if override is not None:
+        dx, dy, ha, va = override
+        chosen = (float(sx + dx), float(sy + dy), ha, va)
+    else:
+        chosen = None
         for dx, dy, ha, va in label_offsets:
             tx, ty = float(sx + dx), float(sy + dy)
             # Keep a conservative text-sized buffer outside each corridor.
@@ -278,18 +282,16 @@ for site_number, (sx, sy) in enumerate(SITES, start=1):
         chosen = (float(sx - 180), float(sy - 80), "right", "top")
     tx, ty, ha, va = chosen
     placed_label_points.append((tx, ty))
-    ax.annotate(
+    ax.text(
+        tx,
+        ty,
         str(site_number),
-        xy=(sx, sy),
-        xytext=(tx, ty),
-        textcoords="data",
         fontsize=FS_SITE,
         fontweight="bold",
         color="black",
         ha=ha,
         va=va,
         bbox=dict(facecolor="white", edgecolor="none", alpha=0.78, pad=1.5),
-        arrowprops=dict(arrowstyle="-", color="0.35", linewidth=0.6),
         zorder=7,
     )
 
