@@ -235,10 +235,7 @@ def write_report(data):
         "selected_uav_ids": [int(user.ID) for user in data["selected_uavs"]],
         "representative_realization_index": REALIZATION_INDEX,
         "physical_prb_budget": PRB_COUNT,
-<<<<<<< HEAD
         "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim",
-=======
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
         "allocation_regime": data["regime"],
         "total_claim_prbs": data["total_claim"],
         "total_allocated_prbs": data["total_allocation"],

@@ -4,10 +4,7 @@
   "candidate_count": 225,
   "seed": 20260910,
   "fixed_prbs_per_serving_bs": 275,
-<<<<<<< HEAD
   "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim",
-=======
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
   "ranges": {
     "gue_per_serving_bs": [
       8,
@@ -47,7 +44,6 @@
     "uav_count_c2": 7
   },
   "best_search_means_mbps": {
-<<<<<<< HEAD
     "Corridor 1 GUEs": 1.9739869145211257,
     "Corridor 1 UAVs": 23.475887580990342,
     "Corridor 2 GUEs": 2.946348798227682,
@@ -57,17 +53,6 @@
   "top_10": [
     {
       "objective_geomean_mbps": 7.085173195900284,
-=======
-    "Corridor 1 GUEs": 2.495467360876127,
-    "Corridor 1 UAVs": 13.272058103679763,
-    "Corridor 2 GUEs": 2.946348798227682,
-    "Corridor 2 UAVs": 18.456588717065166
-  },
-  "best_search_objective_geomean_mbps": 6.514505279728686,
-  "top_10": [
-    {
-      "objective_geomean_mbps": 6.514505279728686,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "gue_count_c1": 8,
       "gue_count_c2": 8,
       "gue_claim_c1": 11,
@@ -76,18 +61,12 @@
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-<<<<<<< HEAD
       "Corridor 1 GUEs": 1.9739869145211257,
       "Corridor 1 UAVs": 23.475887580990342,
-=======
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "Corridor 2 GUEs": 2.946348798227682,
       "Corridor 2 UAVs": 18.456588717065166
     },
     {
-<<<<<<< HEAD
       "objective_geomean_mbps": 7.062137700974197,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
@@ -104,9 +83,6 @@
     },
     {
       "objective_geomean_mbps": 7.0591591507466624,
-=======
-      "objective_geomean_mbps": 6.514505279728686,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "gue_count_c1": 8,
       "gue_count_c2": 8,
       "gue_claim_c1": 12,
@@ -115,18 +91,12 @@
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-<<<<<<< HEAD
       "Corridor 1 GUEs": 2.0444850567986474,
       "Corridor 1 UAVs": 22.335329268347884,
-=======
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "Corridor 2 GUEs": 2.946348798227682,
       "Corridor 2 UAVs": 18.456588717065166
     },
     {
-<<<<<<< HEAD
       "objective_geomean_mbps": 7.036208233344452,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
@@ -203,9 +173,6 @@
     },
     {
       "objective_geomean_mbps": 7.0129299976795,
-=======
-      "objective_geomean_mbps": 6.514505279728686,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "gue_count_c1": 8,
       "gue_count_c2": 8,
       "gue_claim_c1": 13,
@@ -214,135 +181,25 @@
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-<<<<<<< HEAD
       "Corridor 1 GUEs": 2.0993489840421202,
       "Corridor 1 UAVs": 21.187405707450033,
-=======
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "Corridor 2 GUEs": 2.946348798227682,
       "Corridor 2 UAVs": 18.456588717065166
     },
     {
-<<<<<<< HEAD
       "objective_geomean_mbps": 7.010748598788796,
       "gue_count_c1": 8,
       "gue_count_c2": 8,
       "gue_claim_c1": 11,
       "gue_claim_c2": 19,
-=======
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 14,
-      "gue_claim_c2": 20,
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
       "uav_cap_c1": 25,
       "uav_cap_c2": 20,
       "uav_count_c1": 7,
       "uav_count_c2": 7,
-<<<<<<< HEAD
       "Corridor 1 GUEs": 1.9739869145211257,
       "Corridor 1 UAVs": 23.475887580990342,
       "Corridor 2 GUEs": 2.8079505799819127,
       "Corridor 2 UAVs": 18.565293735710284
-=======
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 15,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 16,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 17,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 18,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 19,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
-    },
-    {
-      "objective_geomean_mbps": 6.514505279728686,
-      "gue_count_c1": 8,
-      "gue_count_c2": 8,
-      "gue_claim_c1": 20,
-      "gue_claim_c2": 20,
-      "uav_cap_c1": 25,
-      "uav_cap_c2": 20,
-      "uav_count_c1": 7,
-      "uav_count_c2": 7,
-      "Corridor 1 GUEs": 2.495467360876127,
-      "Corridor 1 UAVs": 13.272058103679763,
-      "Corridor 2 GUEs": 2.946348798227682,
-      "Corridor 2 UAVs": 18.456588717065166
->>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
     }
   ]
 }
