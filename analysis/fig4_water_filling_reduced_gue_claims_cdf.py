@@ -353,9 +353,9 @@ def plot_cdf(pooled_rates):
         ax.plot(x, y, label=key, **style)
     ax.set_xlim(0, 50)
     ax.set_ylim(0, 1)
-    ax.set_xlabel("Throughput (Mbps)", fontsize=20)
-    ax.set_ylabel("CDF", fontsize=20)
-    ax.tick_params(axis="both", which="major", labelsize=20)
+    ax.set_xlabel("Throughput (Mbps)", fontsize=18)
+    ax.set_ylabel("CDF", fontsize=18)
+    ax.tick_params(axis="both", which="major", labelsize=18)
     ax.grid(True, alpha=0.3)
     ax.legend(
         fontsize=16,
@@ -368,8 +368,8 @@ def plot_cdf(pooled_rates):
         framealpha=0.95,
     )
     fig.tight_layout()
-    fig.savefig(OUTPUT_EPS, format="eps", dpi=300)
-    fig.savefig(OUTPUT_PNG, dpi=150)
+    fig.savefig(OUTPUT_EPS, format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+    fig.savefig(OUTPUT_PNG, dpi=150, bbox_inches="tight", pad_inches=0.0)
     plt.close(fig)
 
 

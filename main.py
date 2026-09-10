@@ -330,8 +330,8 @@ ax.legend(handles=[h_bs, (h_c1, h_c2)],
           fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0,
           handler_map={tuple: HandlerTuple(ndivide=None)})
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300, bbox_inches="tight")
-fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150, bbox_inches="tight")
+fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig1_system_model.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 2: Algorithm 3 convergence -------------------------------------
@@ -353,7 +353,7 @@ axes[2].set_ylabel(r"$\max|\Delta n_e|$")
 axes[2].set_title("PRB allocation convergence")
 axes[2].grid(alpha=0.3)
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig2_convergence.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig2_convergence.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 3: optimized tilts (2-panel: spatial sector map + distribution) ---
@@ -421,7 +421,7 @@ ax2.legend(fontsize=FS_LEGEND, loc="upper left")
 ax2.grid(alpha=0.3)
 
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig3_tilts.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 4: Multi-BS Pooled Monte Carlo Throughput CDF (Differentiated Claims, x <= 50 Mbps) ----
@@ -574,7 +574,7 @@ ax.set_title("Downlink Throughput CDF across 3 Scenarios for Both Corridors (Dif
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=FS_LEGEND, loc="lower right", ncol=2)
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_throughput_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # 4a. Water-filling Scenario Figure Only (x-axis <= 50 Mbps)
@@ -596,9 +596,9 @@ ax.set_ylabel("CDF", fontsize=FS_LABEL)
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=FS_LEGEND, loc="lower right")
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4a_water_filling_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # 4a-all. Water-filling CDF over ALL cells (per-cell allocation, not corridor-pooled)
@@ -701,8 +701,8 @@ ax.set_ylabel("CDF", fontsize=FS_LABEL)
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=FS_LEGEND, loc="lower right")
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # 4b. Deficit Regime (Nb < Fb) for Both Corridors (Same color per corridor, enlarged fonts)
@@ -741,9 +741,9 @@ ax.set_ylim(0, 1)
 ax.grid(True, linestyle="--", alpha=0.5)
 ax.legend(fontsize=FS_LEGEND, loc="lower right", framealpha=0.95, edgecolor="gray")
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4b_scarcity_relative_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4b_scarcity_relative_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 5: PRB Allocation for Single Serving Base Station (BS 38) -----
@@ -791,10 +791,10 @@ ax.legend(fontsize=FS_LEGEND, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb_allocation.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_prb.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 5b: PRB Allocation — Water-filling Scenario (F_slice <= N_slice) ----
@@ -838,9 +838,9 @@ ax.legend(fontsize=FS_LEGEND, loc="upper right")
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_water_filling_prb_allocation.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig5_waterfall_prb_allocation.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 4 companion: water-filling throughput CDF from the fig5 claims ----
@@ -877,8 +877,8 @@ ax.set_ylim(0, 1)
 ax.grid(True, linestyle="--", alpha=0.5)
 ax.legend(fontsize=FS_LEGEND, loc="lower right", framealpha=0.95, edgecolor="gray")
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_site6_claims_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 print(
     f"fig5-claims WF CDF: GUE rates {np.round(R_gue_fig5, 3)} Mbps "
@@ -933,7 +933,7 @@ ax2.legend(fontsize=FS_LEGEND, loc="upper right")
 ax2.grid(axis="y", linestyle="--", alpha=0.4)
 
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig6_baseline_vs_optimized.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig6_baseline_vs_optimized.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
@@ -1108,8 +1108,8 @@ ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=FS_LABEL, labelpad=10)
 ax.view_init(elev=24, azim=-42)
 
 fig.subplots_adjust(left=0.06, right=0.94, top=0.98, bottom=0.08)
-fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.eps"), format="eps", dpi=300)
-fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig7_uav_unsatisfied_vs_delay.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 8: 4-Panel Comprehensive Pedagogical Demonstration ------------
@@ -1204,7 +1204,7 @@ draw_regime_panel(axes[1][0], 90, "c", "Talmudic Scarcity ($N_b \leq F_b/2$)", r
 draw_regime_panel(axes[1][1], 160, "d", "Talmudic Relative Abundance ($N_b > F_b/2$)", r"$\mu^*$")
 
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig8_alloc_regimes.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig8_alloc_regimes.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Scenario demonstrations (Figs 9-14) -------------------------------
@@ -1235,7 +1235,7 @@ for r in scen_order:
     ax.legend(fontsize=FS_LEGEND)
     ax.set_xlim(0, 50)
     fig.tight_layout()
-    fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150)
+    fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r]}_{SCEN_PREFIX[r]}_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
     plt.close(fig)
 
 # ---- Fig 10: Talmudic Scarcity Scenario PRB Allocation -----------------
@@ -1278,8 +1278,8 @@ ax.set_title(f"Talmudic Scarcity Scenario ($F_b={F_b_10:.0f} > N_b={N_b_10:.0f},
 ax.legend(fontsize=FS_LEGEND, loc="upper right", ncol=2)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig10_scarcity_prb_allocation.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig10.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig10_scarcity_prb_allocation.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig10.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # ---- Fig 13: Talmudic Relative Abundance Scenario PRB Allocation -------
@@ -1313,8 +1313,8 @@ ax.set_title(f"Talmudic Relative Abundance Scenario ($F_b={F_b_10:.0f} > N_b={N_
 ax.legend(fontsize=FS_LEGEND, loc="upper right", ncol=2)
 ax.grid(axis="y", linestyle="--", alpha=0.5)
 fig.tight_layout()
-fig.savefig(os.path.join(RESULTS_DIR, "fig13_relative_abundance_prb_allocation.png"), dpi=150)
-fig.savefig(os.path.join(RESULTS_DIR, "fig13.png"), dpi=150)
+fig.savefig(os.path.join(RESULTS_DIR, "fig13_relative_abundance_prb_allocation.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
+fig.savefig(os.path.join(RESULTS_DIR, "fig13.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
 # Fig 11 and Fig 14: Unsatisfied UAVs vs Delay
@@ -1339,7 +1339,7 @@ for r in scen_order:
     ax.grid(alpha=0.3)
     ax.legend(fontsize=FS_LEGEND, loc="best", frameon=True, framealpha=0.95, edgecolor="0.8")
     fig.tight_layout()
-    fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png"), dpi=150)
+    fig.savefig(os.path.join(RESULTS_DIR, f"fig{SCEN_FIG_BASE[r] + 2}_{SCEN_PREFIX[r]}_uav_unsatisfied_vs_delay.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
     plt.close(fig)
 
 # ======================================================================

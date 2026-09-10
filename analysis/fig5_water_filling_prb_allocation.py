@@ -225,9 +225,9 @@ def plot_allocation(data):
     ax.legend(fontsize=11, loc="upper right")
     ax.grid(axis="y", linestyle="--", alpha=0.5)
     fig.tight_layout()
-    fig.savefig(OUTPUT_EPS, format="eps", dpi=300)
-    fig.savefig(OUTPUT_PNG, dpi=150)
-    fig.savefig(OUTPUT_ALIAS, dpi=150)
+    fig.savefig(OUTPUT_EPS, format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
+    fig.savefig(OUTPUT_PNG, dpi=150, bbox_inches="tight", pad_inches=0.0)
+    fig.savefig(OUTPUT_ALIAS, dpi=150, bbox_inches="tight", pad_inches=0.0)
     plt.close(fig)
 
 
