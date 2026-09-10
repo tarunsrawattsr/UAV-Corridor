@@ -353,8 +353,9 @@ def plot_cdf(pooled_rates):
         ax.plot(x, y, label=key, **style)
     ax.set_xlim(0, 50)
     ax.set_ylim(0, 1)
-    ax.set_xlabel("Throughput (Mbps)")
-    ax.set_ylabel("CDF")
+    ax.set_xlabel("Throughput (Mbps)", fontsize=16)
+    ax.set_ylabel("CDF", fontsize=16)
+    ax.tick_params(axis="both", which="major", labelsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(
         fontsize=16,
