@@ -201,7 +201,8 @@ refresh_state(umac, model)
 # ---- Fig 1: deployment (all 19 sites & 2 UAV corridors) ------------
 fig, ax = plt.subplots(figsize=(10.4, 9.0))
 
-# Consecutive Site 1–7 IDs (used by fig5 / fig7); not drawn on this map
+# Consecutive display IDs used by fig5 / fig7; the system-model map labels
+# serving sites with their original deployment site numbers only.
 sites_to_keep = [2, 5, 7, 8, 12, 13, 16]
 site_display_id = {orig: i for i, orig in enumerate(sites_to_keep, 1)}
 
@@ -222,6 +223,24 @@ for orig_id, (sx, sy) in enumerate(SITES, start=1):
         ax.scatter(sx, sy, s=110, c=C2_COLOR, edgecolors="black", linewidths=0.9, zorder=5)
     else:
         ax.scatter(sx, sy, s=80, c="black", zorder=3)
+
+# Label only the deployment sites that contain corridor-serving base stations.
+# Do not annotate non-serving sites on the system-model map.
+serving_site_numbers = sorted({bs_id // 3 + 1 for bs_id in all_serving_bs})
+for site_number in serving_site_numbers:
+    sx, sy = SITES[site_number - 1]
+    ax.text(
+        sx + 18,
+        sy + 18,
+        f"Site {site_number}",
+        fontsize=FS_TICK,
+        fontweight="bold",
+        color="black",
+        ha="left",
+        va="bottom",
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.75, pad=1.5),
+        zorder=7,
+    )
 
 corridor_face = [C1_COLOR, C2_COLOR]
 for corridor_id, corridor in enumerate(umac.corridors):
@@ -866,7 +885,8 @@ plt.close(fig)
 
 # ---- Fig 7: 3D Bar Plot (% Unsatisfied UAVs vs Delay vs Serving BSs) ----
 print("\nGenerating Fig 7 (3D Bar Plot of % Unsatisfied UAVs) ...")
-DELAY_SWEEP_MS = list(range(25, 201, 25))  # 25, 50, 75, ..., 200 ms
+DELAY_SWEEP_MS = list(range(25, 201, 25))  # Shared delay data: 25, ..., 200 ms
+FIG7_MAX_DELAY_MS = 100  # Fig. 7 displays only the 25--100 ms range.
 N_DELAY_REAL = 100
 R_EVAL_UAV = 5.0e6  # Operational per-UAV QoS target for multi-BS delay sensitivity evaluation
 
@@ -997,7 +1017,8 @@ for d_idx, d_ms in enumerate(DELAY_SWEEP_MS):
 fig = plt.figure(figsize=(11.5, 7.5))
 ax = fig.add_subplot(111, projection="3d")
 
-n_delays = len(DELAY_SWEEP_MS)
+fig7_delays = [delay for delay in DELAY_SWEEP_MS if delay <= FIG7_MAX_DELAY_MS]
+n_delays = len(fig7_delays)
 n_bs = len(all_serving_bs)
 
 x_grid, y_grid = np.meshgrid(np.arange(n_delays), np.arange(n_bs))
@@ -1007,7 +1028,7 @@ z_flat = np.zeros_like(x_flat)
 
 dx = 0.55
 dy = 0.55
-dz = bs_uav_unsat_matrix.flatten()
+dz = bs_uav_unsat_matrix[:, :n_delays].flatten()
 
 # Light, bright colors per site/BS
 light_palette = ["#9ecae1", "#a1d99b", "#fdae6b", "#fcc5c0"] # Light Blue, Light Green, Light Orange, Light Pink
@@ -1020,7 +1041,8 @@ bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
 y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
-ax.set_xticklabels(DELAY_SWEEP_MS, rotation=0, fontsize=FS_TICK)
+ax.set_xticklabels(fig7_delays, rotation=0, fontsize=FS_TICK)
+ax.set_xlim(-0.5, n_delays - 0.5)
 ax.set_yticks(np.arange(n_bs))
 ax.set_yticklabels(y_site_labels, fontsize=FS_TICK)
 ax.tick_params(axis="z", labelsize=FS_TICK)
