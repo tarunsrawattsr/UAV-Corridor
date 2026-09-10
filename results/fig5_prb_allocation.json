@@ -1,0 +1,85 @@
+{
+  "figure": "fig5_prb_allocation",
+  "config": {
+    "carrier_freq_ghz": 3.5,
+    "isd_m": 500.0,
+    "n_sites": 19,
+    "n_bs": 57,
+    "prb_count": 275,
+    "prb_bandwidth_hz": 360000.0,
+    "uav_max_prbs": 25,
+    "uav_min_rate_mbps": [
+      20.0,
+      35.0
+    ],
+    "gue_per_site": 50,
+    "uav_counts": [
+      5,
+      10
+    ],
+    "uav_corridor_heights_m": [
+      150.0,
+      120.0
+    ],
+    "uav_corridors_xy": [
+      [
+        -320,
+        -280,
+        -400,
+        400
+      ],
+      [
+        -320,
+        530,
+        500,
+        540
+      ]
+    ],
+    "d_cell_s": 0.05,
+    "monte_carlo_realizations": 1000,
+    "serving_site_display": 6,
+    "serving_bs_id": 38,
+    "n_slice": 180.0,
+    "regime": "relative abundance (hardcoded toy slice)"
+  },
+  "users": [
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "U1",
+    "U2",
+    "U3",
+    "U4"
+  ],
+  "gue_claims_prb": [
+    26.0,
+    24.0,
+    27.0,
+    25.0,
+    24.0,
+    28.0
+  ],
+  "uav_claims_prb": [
+    15.0,
+    14.0,
+    16.0,
+    15.0
+  ],
+  "allocated_prb": [
+    22.6,
+    20.6,
+    23.6,
+    21.6,
+    20.6,
+    24.6,
+    11.600000000000001,
+    10.600000000000001,
+    12.600000000000001,
+    11.600000000000001
+  ],
+  "equal_split_prb": 18.0,
+  "uav_max_prbs": 25
+}

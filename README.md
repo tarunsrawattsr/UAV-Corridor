@@ -40,6 +40,15 @@ for a cellular network serving legacy ground users (GUEs) and UAV corridors.
 
 ---
 
+## Per-figure JSON (`results/*.json`)
+
+Each plotted figure has a matching `.json` with the config and values used to generate it. Companion files:
+
+| File | Content |
+|---|---|
+| `fig4_water_filling_cdf.json` | All-BS GUE/UAV claims at the optimized snapshot, Monte-Carlo claim summaries, and plotted throughput percentiles. |
+| `algo3_tilt_history.json` | Per-BS vertical tilt before Algorithm 3, after every outer iteration, and at convergence. |
+
 ## How to Run
 
 ```bash

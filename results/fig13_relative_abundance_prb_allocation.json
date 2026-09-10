@@ -1,0 +1,59 @@
+{
+  "figure": "fig13_relative_abundance_prb_allocation",
+  "config": {
+    "carrier_freq_ghz": 3.5,
+    "isd_m": 500.0,
+    "n_sites": 19,
+    "n_bs": 57,
+    "prb_count": 275,
+    "prb_bandwidth_hz": 360000.0,
+    "uav_max_prbs": 25,
+    "uav_min_rate_mbps": [
+      20.0,
+      35.0
+    ],
+    "gue_per_site": 50,
+    "uav_counts": [
+      5,
+      10
+    ],
+    "uav_corridor_heights_m": [
+      150.0,
+      120.0
+    ],
+    "uav_corridors_xy": [
+      [
+        -320,
+        -280,
+        -400,
+        400
+      ],
+      [
+        -320,
+        530,
+        500,
+        540
+      ]
+    ],
+    "d_cell_s": 0.05,
+    "monte_carlo_realizations": 1000,
+    "regime": "relative_abundance",
+    "pedagogical": true
+  },
+  "demo_claims_prb": [
+    24.0,
+    24.0,
+    24.0,
+    24.0,
+    24.0,
+    24.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0
+  ],
+  "N_b": 160.0,
+  "F_b": 229.0,
+  "mu_star": 6.272727272727272
+}

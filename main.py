@@ -39,6 +39,7 @@ from config import (
     GUE_ARRIVAL_MIN, GUE_ARRIVAL_MAX,
 )
 from func.helper import set_claims, empirical_cdf, calculate_throughput
+from func.figure_json import dump_all_figure_json, snapshot_network_claims
 from classes.bs import BaseStation
 from classes.user import GroundUser, UAVcorridor, UAV
 from classes.network import Model
@@ -193,6 +194,7 @@ for bs in umac.basestations:
     bs._usersassociated = [usr for usr in umac.users if usr.associated_with == bs]
 umac.refresh_channels()
 refresh_state(umac, model)
+claims_snapshot = snapshot_network_claims(umac, model)
 
 # ======================================================================
 # 3. Figures
@@ -362,6 +364,7 @@ def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
     N_b_total = len(serving_bs_ids) * PRB_COUNT
     
     rates = {
+        "claims": {"GroundUser": [], "UAV": []},
         "water_filling": {"GroundUser": [], "UAV": []},
         "scarcity": {"GroundUser": [], "UAV": []},
         "relative_abundance": {"GroundUser": [], "UAV": []},
@@ -455,6 +458,7 @@ def simulate_all_regimes(serving_bs_ids, corridor_id, n_realizations=1000):
             rates["scarcity"][usr.usertype].append(r_s)
             rates["relative_abundance"][usr.usertype].append(r_r)
             rates["water_filling"][usr.usertype].append(r_w)
+            rates["claims"][usr.usertype].append(float(claims[i]))
             
     return rates
 
@@ -1327,4 +1331,6 @@ def _pp(value, indent=0):
 
 _pp(summary)
 print("=================================================")
+print("\nWriting per-figure JSON dumps ...")
+dump_all_figure_json(RESULTS_DIR, dict(globals(), **locals()))
 print(f"\nFigures saved to: {RESULTS_DIR}")
