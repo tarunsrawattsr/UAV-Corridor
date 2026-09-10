@@ -481,7 +481,7 @@ def save_figure(aggregate_unsatisfied_pct):
         edgecolor="black",
         linewidth=0.8,
     )
-    ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=10)
+    ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=16)
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"{int(h)}" for h in CORRIDOR1_HEIGHTS_M], fontsize=18)
