@@ -705,10 +705,10 @@ fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.eps"), f
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_water_filling_all_cells_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
 plt.close(fig)
 
-# 4b. Deficit Regime (Nb < Fb) for Both Corridors (Same color per corridor, enlarged fonts)
-fig, ax = plt.subplots(figsize=(9, 5.8))
-c1_color = "#1f77b4"  # Blue for Corridor 1
-c2_color = "#d62728"  # Red/Crimson for Corridor 2
+# 4b. Deficit Regime (Nb < Fb), styled like the reduced-GUE reference CDF.
+fig, ax = plt.subplots(figsize=(10.5, 6.8))
+c1_color = "darkorchid"
+c2_color = "darkorange"
 
 c1_gue_def = rates_c1["scarcity"]["GroundUser"] + rates_c1["relative_abundance"]["GroundUser"]
 c1_uav_def = rates_c1["scarcity"]["UAV"] + rates_c1["relative_abundance"]["UAV"]
@@ -717,29 +717,46 @@ c2_uav_def = rates_c2["scarcity"]["UAV"] + rates_c2["relative_abundance"]["UAV"]
 
 if c1_gue_def:
     x, y = empirical_cdf(c1_gue_def)
-    ax.plot(np.asarray(x), y, linestyle="-", color=c1_color, linewidth=2.5,
-            label=r"Corridor 1 GUEs ($N_b < F_b$)")
+    ax.plot(
+        np.asarray(x), y, linestyle="-", color=c1_color, linewidth=2.2,
+        label="Corridor 1 GUEs",
+    )
 if c1_uav_def:
     x, y = empirical_cdf(c1_uav_def)
-    ax.plot(np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.5,
-            label=r"Corridor 1 UAVs ($R_{min}^{u,1} = 20$ Mbps)")
+    ax.plot(
+        np.asarray(x), y, linestyle="--", color=c1_color, linewidth=2.2,
+        label="Corridor 1 UAVs",
+    )
 
 if c2_gue_def:
     x, y = empirical_cdf(c2_gue_def)
-    ax.plot(np.asarray(x), y, linestyle="-", color=c2_color, linewidth=2.5,
-            label=r"Corridor 2 GUEs ($N_b < F_b$)")
+    ax.plot(
+        np.asarray(x), y, linestyle="-", color=c2_color, linewidth=2.2,
+        label="Corridor 2 GUEs",
+    )
 if c2_uav_def:
     x, y = empirical_cdf(c2_uav_def)
-    ax.plot(np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.5,
-            label=r"Corridor 2 UAVs ($R_{min}^{u,2} = 35$ Mbps)")
+    ax.plot(
+        np.asarray(x), y, linestyle="--", color=c2_color, linewidth=2.2,
+        label="Corridor 2 UAVs",
+    )
 
-ax.set_xlabel("Downlink Throughput (Mbps)", fontsize=FS_LABEL)
+ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
 ax.set_ylabel("CDF", fontsize=FS_LABEL)
-ax.tick_params(axis='both', which='major', labelsize=FS_TICK)
+ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
-ax.grid(True, linestyle="--", alpha=0.5)
-ax.legend(fontsize=FS_LEGEND, loc="lower right", framealpha=0.95, edgecolor="gray")
+ax.grid(True, alpha=0.3)
+ax.legend(
+    fontsize=FS_LEGEND,
+    loc="lower right",
+    ncol=2,
+    handlelength=3.0,
+    columnspacing=1.4,
+    labelspacing=0.8,
+    borderpad=0.8,
+    framealpha=0.95,
+)
 fig.tight_layout()
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.eps"), format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
 fig.savefig(os.path.join(RESULTS_DIR, "fig4_scarcity_relative_abundance_cdf.png"), dpi=150, bbox_inches="tight", pad_inches=0.0)
