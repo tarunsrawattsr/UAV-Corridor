@@ -8,10 +8,15 @@ keeps the previously selected UAV caps (25 PRBs in C1 and 20 PRBs in C2), and
 searches GUE claims from 11 through 25 PRBs for the balanced best pair.
 
 Allocation is performed independently at each serving BS with its fixed
+<<<<<<< HEAD
 275-PRB budget. When claims fit, surplus PRBs are shared across all user types
 in descending claim order, proportionally to their claims; overloads still use
 the weighted Talmudic fallback. The continuous result is floored to integer
 PRBs, matching the repository's discrete-allocation behavior. The final figure remains
+=======
+275-PRB budget. The continuous water-filling/Talmudic result is floored to
+integer PRBs, matching algo/prb_allocation.py. The final figure remains
+>>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
 title-free and pools the resulting GUE and UAV throughput samples by corridor
 into four curves.
 """
@@ -144,6 +149,7 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
     available_prbs = float(available_prbs)
 
     if total_claim <= available_prbs:
+<<<<<<< HEAD
         # Claim-ordered surplus water-filling applies to every user type.
         # Start from each user's claim, order all users by decreasing claim,
         # and distribute the surplus in proportion to those claims.  Thus a
@@ -160,6 +166,29 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
                 allocation[order] = extra_prbs / len(claims)
         else:
             allocation = claims.copy()
+=======
+        uav_idx = np.flatnonzero(is_uav)
+        gue_idx = np.flatnonzero(~is_uav)
+        allocation[uav_idx] = claims[uav_idx]
+        if len(gue_idx):
+            remaining = available_prbs - float(np.sum(claims[uav_idx]))
+            sorted_claims = np.sort(claims[gue_idx])
+            water_levels = [
+                (remaining - np.sum(sorted_claims[k:])) / k
+                for k in range(1, len(gue_idx) + 1)
+            ]
+            k_star = 0
+            for k in range(1, len(gue_idx) + 1):
+                if sorted_claims[k - 1] <= water_levels[k - 1]:
+                    k_star = k
+            water_level = (
+                (remaining - np.sum(sorted_claims[k_star:])) / k_star
+                if k_star else 0.0
+            )
+            allocation[gue_idx] = np.maximum(
+                claims[gue_idx], water_level
+            )
+>>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
         # PRBs are discrete in the repository allocator.
         return np.floor(np.maximum(allocation, 0.0))
 
@@ -425,7 +454,10 @@ def main():
         },
         "monte_carlo_realizations": N_REALIZATIONS,
         "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS, floored to integer PRBs",
+<<<<<<< HEAD
         "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim",
+=======
+>>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
         "integer_prb_allocation": True,
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
         "outputs": [

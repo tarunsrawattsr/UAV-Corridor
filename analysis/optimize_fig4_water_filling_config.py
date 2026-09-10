@@ -60,6 +60,7 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
     available_prbs = float(available_prbs)
 
     if total_claim <= available_prbs:
+<<<<<<< HEAD
         # Claim-ordered surplus water-filling applies to every user type.
         # Start from each user's claim, order all users by decreasing claim,
         # and distribute the surplus in proportion to those claims.  Thus a
@@ -76,6 +77,29 @@ def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
                 allocation[order] = extra_prbs / len(claims)
         else:
             allocation = claims.copy()
+=======
+        uav_idx = np.flatnonzero(is_uav)
+        gue_idx = np.flatnonzero(~is_uav)
+        allocation[uav_idx] = claims[uav_idx]
+        if len(gue_idx):
+            remaining = available_prbs - float(np.sum(claims[uav_idx]))
+            sorted_claims = np.sort(claims[gue_idx])
+            water_levels = [
+                (remaining - np.sum(sorted_claims[k:])) / k
+                for k in range(1, len(gue_idx) + 1)
+            ]
+            k_star = 0
+            for k in range(1, len(gue_idx) + 1):
+                if sorted_claims[k - 1] <= water_levels[k - 1]:
+                    k_star = k
+            water_level = (
+                (remaining - np.sum(sorted_claims[k_star:])) / k_star
+                if k_star else 0.0
+            )
+            allocation[gue_idx] = np.maximum(
+                claims[gue_idx], water_level
+            )
+>>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
         # Match algo/prb_allocation.py: PRB allocations are floored to integers.
         return np.floor(np.maximum(allocation, 0.0))
 
@@ -304,7 +328,10 @@ def main():
         "candidate_count": len(candidates),
         "seed": SEED,
         "fixed_prbs_per_serving_bs": PRB_COUNT,
+<<<<<<< HEAD
         "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim",
+=======
+>>>>>>> b4f4939967345601e23f96d60029d6d209fb488f
         "ranges": {
             "gue_per_serving_bs": [8, 8],
             "gue_claim_prbs": [GUE_CLAIM_MIN, GUE_CLAIM_MAX],
