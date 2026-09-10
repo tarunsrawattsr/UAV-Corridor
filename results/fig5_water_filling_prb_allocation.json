@@ -1,0 +1,142 @@
+{
+  "source_optimization_report": "results/fig4_water_filling_reduced_gue_claims_cdf_optimization.json",
+  "reference_corridor_height_m": 120.0,
+  "corridor_id": 1,
+  "serving_bs_id": 3,
+  "selected_gue_ids": [
+    151,
+    161,
+    172,
+    179,
+    189,
+    200
+  ],
+  "selected_uav_ids": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "representative_realization_index": 0,
+  "physical_prb_budget": 275,
+  "allocation_regime": "water-filling",
+  "total_claim_prbs": 200.0,
+  "total_allocated_prbs": 272.0,
+  "equal_split_prbs_per_user": 27.5,
+  "best_config": {
+    "gue_count_c1": 8,
+    "gue_count_c2": 8,
+    "gue_claim_c1": 11,
+    "gue_claim_c2": 20,
+    "uav_cap_c1": 25,
+    "uav_cap_c2": 20,
+    "uav_count_c1": 7,
+    "uav_count_c2": 7
+  },
+  "users": [
+    {
+      "label": "G1",
+      "type": "GUE",
+      "id": 151,
+      "priority": 2,
+      "sinr_db": -22.28131492676136,
+      "spectral_efficiency": 0.008506717852205291,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "G2",
+      "type": "GUE",
+      "id": 161,
+      "priority": 1,
+      "sinr_db": -27.037181229919412,
+      "spectral_efficiency": 0.002851196816218609,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "G3",
+      "type": "GUE",
+      "id": 172,
+      "priority": 1,
+      "sinr_db": -0.18705962031390905,
+      "spectral_efficiency": 0.9692646052836517,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "G4",
+      "type": "GUE",
+      "id": 179,
+      "priority": 4,
+      "sinr_db": 10.782859468760797,
+      "spectral_efficiency": 3.697694594891421,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "G5",
+      "type": "GUE",
+      "id": 189,
+      "priority": 1,
+      "sinr_db": -29.65876814939896,
+      "spectral_efficiency": 0.0015597785110479008,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "G6",
+      "type": "GUE",
+      "id": 200,
+      "priority": 4,
+      "sinr_db": -16.704552876647117,
+      "spectral_efficiency": 0.030487536882043774,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 32
+    },
+    {
+      "label": "U1",
+      "type": "UAV",
+      "id": 8,
+      "priority": 4,
+      "sinr_db": -0.9033238552598432,
+      "spectral_efficiency": 0.857749076782179,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 20
+    },
+    {
+      "label": "U2",
+      "type": "UAV",
+      "id": 9,
+      "priority": 3,
+      "sinr_db": 9.522603899094463,
+      "spectral_efficiency": 3.3160034361517106,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 20
+    },
+    {
+      "label": "U3",
+      "type": "UAV",
+      "id": 10,
+      "priority": 4,
+      "sinr_db": 8.275743466343709,
+      "spectral_efficiency": 2.9491938618324984,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 20
+    },
+    {
+      "label": "U4",
+      "type": "UAV",
+      "id": 11,
+      "priority": 1,
+      "sinr_db": 11.070320014471966,
+      "spectral_efficiency": 3.7860480128709213,
+      "claim_prbs": 20.0,
+      "allocated_prbs": 20
+    }
+  ],
+  "outputs": [
+    "results/fig5_water_filling_prb_allocation.png",
+    "results/fig5_water_filling_prb_allocation.eps"
+  ]
+}
