@@ -49,9 +49,9 @@ from algo.prb_allocation import prballocation
 RESULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
-# Fonts sized to stay readable when figures are viewed at ~135% zoom
-FS_LABEL = 16
-FS_TICK = 14
+# Use consistent large typography across every generated figure.
+FS_LABEL = 20
+FS_TICK = 20
 FS_LEGEND = 16
 FS_TITLE = 16
 FS_ANNOT = 12

@@ -211,13 +211,14 @@ def plot_allocation(data):
     )
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=12)
+    ax.set_xticklabels(labels, fontsize=20)
     ax.set_xlabel(
         f"Users associated with serving BS {data['serving_bs_id']} "
         "(6 GUEs + 4 UAVs)",
-        fontsize=14,
+        fontsize=20,
     )
-    ax.set_ylabel("PRBs", fontsize=14)
+    ax.set_ylabel("PRBs", fontsize=20)
+    ax.tick_params(axis="both", which="major", labelsize=20)
     ax.set_ylim(0, max(float(np.max(claims)), float(np.max(equal_split))) * 1.25)
     ax.legend(fontsize=11, loc="upper right")
     ax.grid(axis="y", linestyle="--", alpha=0.5)
