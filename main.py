@@ -229,15 +229,19 @@ for orig_id, (sx, sy) in enumerate(SITES, start=1):
 serving_site_numbers = sorted({bs_id // 3 + 1 for bs_id in all_serving_bs})
 for site_number in serving_site_numbers:
     sx, sy = SITES[site_number - 1]
+    # Site 13 sits immediately below Corridor 2; place its label below the
+    # site marker so the annotation does not enter the corridor rectangle.
+    label_y = sy - 36 if site_number == 13 else sy + 18
+    label_va = "top" if site_number == 13 else "bottom"
     ax.text(
         sx + 18,
-        sy + 18,
+        label_y,
         f"Site {site_number}",
         fontsize=FS_TICK,
         fontweight="bold",
         color="black",
         ha="left",
-        va="bottom",
+        va=label_va,
         bbox=dict(facecolor="white", edgecolor="none", alpha=0.75, pad=1.5),
         zorder=7,
     )
