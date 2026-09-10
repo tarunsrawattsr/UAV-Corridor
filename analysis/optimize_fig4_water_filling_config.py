@@ -50,34 +50,63 @@ OUTPUT_JSON = os.path.join(
 )
 
 
-def fixed_budget_allocation(claims, is_uav, weights, available_prbs=PRB_COUNT):
-    """Allocate one serving BS's fixed physical PRB budget."""
-    claims = np.asarray(claims, dtype=float)
+def fixed_budget_allocation(
+    claims,
+    is_uav,
+    weights,
+    available_prbs=PRB_COUNT,
+    uav_max_prb=None,
+):
+    """Allocate one serving BS's fixed physical PRB budget.
+
+    In the feasible regime, surplus PRBs are claim-ordered across all users.
+    UAVs participate in that surplus distribution but are capped at their
+    configured maximum allocation.
+    """
+    claims = np.maximum(np.asarray(claims, dtype=float), 0.0)
     is_uav = np.asarray(is_uav, dtype=bool)
     weights = np.asarray(weights, dtype=float)
     allocation = np.zeros(len(claims), dtype=float)
-    total_claim = float(np.sum(claims))
     available_prbs = float(available_prbs)
+    upper_bounds = np.full(len(claims), np.inf, dtype=float)
+    if uav_max_prb is not None:
+        upper_bounds[is_uav] = float(uav_max_prb)
+        # Claims are normally capped when they are created, but enforce the
+        # same bound here so this allocator cannot return an over-cap UAV.
+        claims = np.minimum(claims, upper_bounds)
+    total_claim = float(np.sum(claims))
 
     if total_claim <= available_prbs:
         # Claim-ordered surplus water-filling applies to every user type.
-        # Start from each user's claim, order all users by decreasing claim,
-        # and distribute the surplus in proportion to those claims.  Thus a
-        # larger claim receives a larger share of the surplus; UAVs are not
-        # protected from, or excluded from, the extra-PRB distribution.
+        # Repeatedly share the remaining surplus in decreasing claim order;
+        # once a UAV reaches its cap, redistribute its unused share to the
+        # remaining eligible users.
+        allocation = claims.copy()
         extra_prbs = available_prbs - total_claim
-        if len(claims) and extra_prbs > 0.0:
+        active = upper_bounds > allocation + 1.0e-12
+        while extra_prbs > 1.0e-10 and np.any(active):
             order = np.argsort(-claims, kind="stable")
-            if total_claim > 0.0:
-                allocation[order] = claims[order] + (
-                    extra_prbs * claims[order] / total_claim
-                )
+            eligible = order[active[order]]
+            if len(eligible) == 0:
+                break
+            eligible_claims = claims[eligible]
+            claim_sum = float(np.sum(eligible_claims))
+            if claim_sum > 0.0:
+                proposed = extra_prbs * eligible_claims / claim_sum
             else:
-                allocation[order] = extra_prbs / len(claims)
-        else:
-            allocation = claims.copy()
+                proposed = np.full(
+                    len(eligible), extra_prbs / len(eligible), dtype=float
+                )
+            capacity = upper_bounds[eligible] - allocation[eligible]
+            increments = np.minimum(proposed, capacity)
+            allocation[eligible] += increments
+            distributed = float(np.sum(increments))
+            if distributed <= 1.0e-12:
+                break
+            extra_prbs -= distributed
+            active = upper_bounds > allocation + 1.0e-12
         # Match algo/prb_allocation.py: PRB allocations are floored to integers.
-        return np.floor(np.maximum(allocation, 0.0))
+        return np.floor(np.maximum(np.minimum(allocation, upper_bounds), 0.0))
 
     if available_prbs <= total_claim / 2.0:
         low, high = 0.0, float(np.max(claims / (2.0 * weights)))
@@ -252,8 +281,18 @@ def evaluate(config, context):
                         is_uav.append(True)
                     weights.append(user.priority)
                 allocation = fixed_budget_allocation(
-                    claims, is_uav, weights, available_prbs=PRB_COUNT
+                    claims,
+                    is_uav,
+                    weights,
+                    available_prbs=PRB_COUNT,
+                    uav_max_prb=config[f"uav_cap_c{corridor_id + 1}"],
                 )
+                uav_mask = np.asarray(is_uav, dtype=bool)
+                if np.any(
+                    allocation[uav_mask]
+                    > config[f"uav_cap_c{corridor_id + 1}"] + 1.0e-8
+                ):
+                    raise RuntimeError("UAV allocation exceeded its configured cap")
                 for index, user in enumerate(local_users):
                     rate = allocation[index] * PRB_BANDWIDTH * eta[index] / 1.0e6
                     if user.usertype == "GroundUser":
@@ -304,7 +343,7 @@ def main():
         "candidate_count": len(candidates),
         "seed": SEED,
         "fixed_prbs_per_serving_bs": PRB_COUNT,
-        "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim",
+        "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
         "ranges": {
             "gue_per_serving_bs": [8, 8],
             "gue_claim_prbs": [GUE_CLAIM_MIN, GUE_CLAIM_MAX],

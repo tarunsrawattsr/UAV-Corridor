@@ -324,7 +324,7 @@
   },
   "monte_carlo_realizations": 1000,
   "allocation": "independent fixed-budget water-filling/Talmudic allocation at 275 PRBs per serving BS, floored to integer PRBs",
-  "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim",
+  "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
   "integer_prb_allocation": true,
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
   "outputs": [
@@ -338,8 +338,8 @@
     "Corridor 2 UAVs": 7000
   },
   "mean_throughput_mbps": {
-    "Corridor 1 GUEs": 2.24145649507132,
-    "Corridor 1 UAVs": 23.306457041577985,
+    "Corridor 1 GUEs": 2.8092681204799064,
+    "Corridor 1 UAVs": 15.574586775310076,
     "Corridor 2 GUEs": 3.4327036314680313,
     "Corridor 2 UAVs": 18.164263430612536
   },
@@ -354,10 +354,10 @@
     "uav_count_c2": 7
   },
   "search_best_means_mbps": {
-    "Corridor 1 GUEs": 1.9739869145211257,
-    "Corridor 1 UAVs": 23.475887580990342,
+    "Corridor 1 GUEs": 2.4687137614085306,
+    "Corridor 1 UAVs": 15.666650930759362,
     "Corridor 2 GUEs": 2.946348798227682,
     "Corridor 2 UAVs": 18.456588717065166
   },
-  "search_best_objective_geomean_mbps": 7.085173195900284
+  "search_best_objective_geomean_mbps": 6.772057306948179
 }

@@ -19,10 +19,10 @@
   ],
   "representative_realization_index": 0,
   "physical_prb_budget": 275,
-  "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim",
+  "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
   "allocation_regime": "water-filling",
   "total_claim_prbs": 200.0,
-  "total_allocated_prbs": 270.0,
+  "total_allocated_prbs": 272.0,
   "equal_split_prbs_per_user": 27.5,
   "best_config": {
     "gue_count_c1": 8,
@@ -43,7 +43,7 @@
       "sinr_db": -22.28131492676136,
       "spectral_efficiency": 0.008506717852205291,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "G2",
@@ -53,7 +53,7 @@
       "sinr_db": -27.037181229919412,
       "spectral_efficiency": 0.002851196816218609,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "G3",
@@ -63,7 +63,7 @@
       "sinr_db": -0.18705962031390905,
       "spectral_efficiency": 0.9692646052836517,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "G4",
@@ -73,7 +73,7 @@
       "sinr_db": 10.782859468760797,
       "spectral_efficiency": 3.697694594891421,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "G5",
@@ -83,7 +83,7 @@
       "sinr_db": -29.65876814939896,
       "spectral_efficiency": 0.0015597785110479008,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "G6",
@@ -93,7 +93,7 @@
       "sinr_db": -16.704552876647117,
       "spectral_efficiency": 0.030487536882043774,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 32
     },
     {
       "label": "U1",
@@ -103,7 +103,7 @@
       "sinr_db": -0.9033238552598432,
       "spectral_efficiency": 0.857749076782179,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 20
     },
     {
       "label": "U2",
@@ -113,7 +113,7 @@
       "sinr_db": 9.522603899094463,
       "spectral_efficiency": 3.3160034361517106,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 20
     },
     {
       "label": "U3",
@@ -123,7 +123,7 @@
       "sinr_db": 8.275743466343709,
       "spectral_efficiency": 2.9491938618324984,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 20
     },
     {
       "label": "U4",
@@ -133,7 +133,7 @@
       "sinr_db": 11.070320014471966,
       "spectral_efficiency": 3.7860480128709213,
       "claim_prbs": 20.0,
-      "allocated_prbs": 27
+      "allocated_prbs": 20
     }
   ],
   "outputs": [

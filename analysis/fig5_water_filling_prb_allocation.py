@@ -128,6 +128,7 @@ def representative_allocation():
         is_uav,
         weights,
         available_prbs=PRB_COUNT,
+        uav_max_prb=config["uav_cap_c2"],
     )
     total_claim = float(np.sum(claims))
     total_allocation = float(np.sum(allocations))
@@ -135,6 +136,9 @@ def representative_allocation():
         raise RuntimeError(
             f"Serving BS {serving_bs_id} exceeded its {PRB_COUNT}-PRB budget"
         )
+    uav_mask = np.asarray(is_uav, dtype=bool)
+    if np.any(allocations[uav_mask] > config["uav_cap_c2"] + 1.0e-8):
+        raise RuntimeError("UAV allocation exceeded its configured cap")
 
     return {
         "config": config,
@@ -235,7 +239,7 @@ def write_report(data):
         "selected_uav_ids": [int(user.ID) for user in data["selected_uavs"]],
         "representative_realization_index": REALIZATION_INDEX,
         "physical_prb_budget": PRB_COUNT,
-        "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim",
+        "surplus_policy": "all user types share feasible surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
         "allocation_regime": data["regime"],
         "total_claim_prbs": data["total_claim"],
         "total_allocated_prbs": data["total_allocation"],
