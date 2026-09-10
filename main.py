@@ -741,14 +741,14 @@ if c2_uav_def:
         label="Corridor 2 UAVs",
     )
 
-ax.set_xlabel("Throughput (Mbps)", fontsize=FS_LABEL)
-ax.set_ylabel("CDF", fontsize=FS_LABEL)
-ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
+ax.set_xlabel("Throughput (Mbps)", fontsize=17.5)
+ax.set_ylabel("CDF", fontsize=17.5)
+ax.tick_params(axis="both", which="major", labelsize=17.5)
 ax.set_xlim(0, 50)
 ax.set_ylim(0, 1)
 ax.grid(True, alpha=0.3)
 ax.legend(
-    fontsize=FS_LEGEND,
+    fontsize=17.5,
     loc="lower right",
     ncol=2,
     handlelength=3.0,
