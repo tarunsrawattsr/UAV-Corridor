@@ -1107,9 +1107,9 @@ bar_colors = [light_palette[y % len(light_palette)] for y in y_flat]
 ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
          color=bar_colors, alpha=0.92, edgecolor="#2b2b2b", linewidth=0.7)
 
-# Use the actual deployment site number for each serving BS, rather than
-# the compact display numbering used by the Fig. 5/other demonstration plots.
-y_site_labels = [f"Site {b // 3 + 1}" for b in all_serving_bs]
+# Use the actual deployment number for each serving BS, without a text
+# prefix, so the y-axis remains compact and matches the map identifiers.
+y_site_labels = [str(b // 3 + 1) for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
 ax.set_xticklabels(fig7_delays, rotation=0, fontsize=FS_TICK)
@@ -1119,9 +1119,13 @@ ax.set_yticklabels(y_site_labels, fontsize=FS_TICK)
 ax.tick_params(axis="z", labelsize=FS_TICK)
 ax.set_zlim(0, 105)
 
-ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=FS_LABEL, labelpad=14)
-ax.set_ylabel("Serving BS Site", fontsize=FS_LABEL, labelpad=16)
-ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=FS_LABEL, labelpad=10)
+# Increase the separation between each axis title and its tick labels.
+ax.tick_params(axis="x", pad=8)
+ax.tick_params(axis="y", pad=8)
+ax.tick_params(axis="z", pad=8)
+ax.set_xlabel("Delay deadline $D_{cell}$ (ms)", fontsize=FS_LABEL, labelpad=20)
+ax.set_ylabel("Serving BS Site", fontsize=FS_LABEL, labelpad=22)
+ax.set_zlabel("Unsatisfied UAVs (%)", fontsize=FS_LABEL, labelpad=16)
 ax.view_init(elev=24, azim=-42)
 
 fig.subplots_adjust(left=0.06, right=0.94, top=0.98, bottom=0.08)
