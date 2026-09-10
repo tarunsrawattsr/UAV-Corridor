@@ -52,6 +52,7 @@ os.makedirs(RESULTS_DIR, exist_ok=True)
 # Use consistent large typography across every generated figure.
 FS_LABEL = 20
 FS_TICK = 20
+FS_SITE = 16
 FS_LEGEND = 16
 FS_TITLE = 16
 FS_ANNOT = 12
@@ -245,26 +246,34 @@ corridor_bounds = [
     tuple(float(value) for value in corridor.coord)
     for corridor in umac.corridors
 ]
+# Sites 8 and 13 sit immediately below Corridor 2. Move their labels to
+# opposite sides of the corridor so neither the text nor its leader line
+# enters the corridor rectangle.
+site_label_overrides = {
+    8: (-390.0, 430.0, "right", "center"),
+    13: (590.0, 430.0, "left", "center"),
+}
 placed_label_points = []
 for site_number, (sx, sy) in enumerate(SITES, start=1):
-    chosen = None
-    for dx, dy, ha, va in label_offsets:
-        tx, ty = float(sx + dx), float(sy + dy)
-        # Keep a conservative text-sized buffer outside each corridor.
-        in_corridor_buffer = any(
-            xmin - 45 <= tx <= xmax + 45
-            and ymin - 42 <= ty <= ymax + 42
-            for xmin, xmax, ymin, ymax in corridor_bounds
-        )
-        near_existing_label = any(
-            np.hypot(tx - px, ty - py) < 72
-            for px, py in placed_label_points
-        )
-        # Reserve the top-right data region for the legend.
-        in_legend_buffer = tx > 350 and ty > 650
-        if not in_corridor_buffer and not near_existing_label and not in_legend_buffer:
-            chosen = (tx, ty, ha, va)
-            break
+    chosen = site_label_overrides.get(site_number)
+    if chosen is None:
+        for dx, dy, ha, va in label_offsets:
+            tx, ty = float(sx + dx), float(sy + dy)
+            # Keep a conservative text-sized buffer outside each corridor.
+            in_corridor_buffer = any(
+                xmin - 45 <= tx <= xmax + 45
+                and ymin - 42 <= ty <= ymax + 42
+                for xmin, xmax, ymin, ymax in corridor_bounds
+            )
+            near_existing_label = any(
+                np.hypot(tx - px, ty - py) < 72
+                for px, py in placed_label_points
+            )
+            # Reserve the top-right data region for the legend.
+            in_legend_buffer = tx > 350 and ty > 650
+            if not in_corridor_buffer and not near_existing_label and not in_legend_buffer:
+                chosen = (tx, ty, ha, va)
+                break
     if chosen is None:
         chosen = (float(sx - 180), float(sy - 80), "right", "top")
     tx, ty, ha, va = chosen
@@ -274,7 +283,7 @@ for site_number, (sx, sy) in enumerate(SITES, start=1):
         xy=(sx, sy),
         xytext=(tx, ty),
         textcoords="data",
-        fontsize=FS_TICK,
+        fontsize=FS_SITE,
         fontweight="bold",
         color="black",
         ha=ha,
