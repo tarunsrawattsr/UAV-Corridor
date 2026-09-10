@@ -186,9 +186,9 @@ def plot_allocation(data):
     equal_split = np.full(len(users), PRB_COUNT / len(users), dtype=float)
     x = np.arange(len(users))
     # Tight grouped bars keep the expanded 16-user view compact.
-    width = 0.20
+    width = 0.18
 
-    fig, ax = plt.subplots(figsize=(13.0, 5.6))
+    fig, ax = plt.subplots(figsize=(11.5, 5.0))
     ax.bar(
         x - width,
         claims,
@@ -216,8 +216,7 @@ def plot_allocation(data):
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=18)
     ax.set_xlabel(
-        f"Users associated with serving BS {data['serving_bs_id']} "
-        "(12 GUEs + 4 UAVs)",
+        "Users associated with Site 2 (12 GUEs + 4UAVs)",
         fontsize=18,
     )
     ax.set_ylabel("PRBs", fontsize=18)
