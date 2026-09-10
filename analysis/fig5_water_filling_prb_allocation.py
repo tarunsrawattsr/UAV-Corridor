@@ -193,7 +193,7 @@ def plot_allocation(data):
         x - width,
         claims,
         width,
-        label=r"Claimed PRBs $c_e$",
+        label="Claimed PRBs",
         color="skyblue",
         edgecolor="black",
     )
@@ -201,7 +201,7 @@ def plot_allocation(data):
         x,
         allocations,
         width,
-        label=r"Allocated PRBs $n_e$ (Water-filling)",
+        label="Allocated PRBs",
         color="coral",
         edgecolor="black",
     )
@@ -209,21 +209,10 @@ def plot_allocation(data):
         x + width,
         equal_split,
         width,
-        label=r"Equal split $N_b/|U|$",
+        label="Equal split",
         color="gold",
         edgecolor="black",
     )
-    ax.axhline(
-        data["config"]["uav_cap_c2"],
-        color="red",
-        linestyle="--",
-        linewidth=1.2,
-        label=(
-            f"C2 UAV max claim "
-            f"($n_a^{{max}}={data['config']['uav_cap_c2']}$)"
-        ),
-    )
-
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=18)
     ax.set_xlabel(
