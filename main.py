@@ -1041,8 +1041,9 @@ bar_colors = [light_palette[y % len(light_palette)] for y in y_flat]
 ax.bar3d(x_flat - dx/2, y_flat - dy/2, z_flat, dx, dy, dz,
          color=bar_colors, alpha=0.92, edgecolor="#2b2b2b", linewidth=0.7)
 
-bs_to_orig_site = {3: 2, 34: 12, 38: 13, 47: 16}
-y_site_labels = [f"Site {site_display_id[bs_to_orig_site[b]]}" for b in all_serving_bs]
+# Use the actual deployment site number for each serving BS, rather than
+# the compact display numbering used by the Fig. 5/other demonstration plots.
+y_site_labels = [f"Site {b // 3 + 1}" for b in all_serving_bs]
 
 ax.set_xticks(np.arange(n_delays))
 ax.set_xticklabels(fig7_delays, rotation=0, fontsize=FS_TICK)
