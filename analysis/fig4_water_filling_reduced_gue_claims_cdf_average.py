@@ -105,36 +105,53 @@ def plot_average_cdfs(optimized, reference):
     optimized_uav = average_corridor_cdf(optimized, "UAVs")
     reference_uav = average_corridor_cdf(reference, "UAVs")
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.8), sharey=True)
-    panels = [
-        (axes[0], "Average GUE CDF across corridors", optimized_gue, reference_gue),
-        (axes[1], "Average UAV CDF across corridors", optimized_uav, reference_uav),
+    # One shared axes combines the average GUE and UAV distributions. Color
+    # identifies the user type; line style identifies the antenna scenario.
+    fig, ax = plt.subplots(figsize=(10.5, 6.8))
+    curves = [
+        (
+            optimized_gue,
+            "darkorchid",
+            "-",
+            "Average GUEs — Algorithm 3 optimized tilt",
+        ),
+        (
+            optimized_uav,
+            "darkorange",
+            "-",
+            "Average UAVs — Algorithm 3 optimized tilt",
+        ),
+        (
+            reference_gue,
+            "darkorchid",
+            "--",
+            f"Average GUEs — -12 deg tilt, full BS power ({REFERENCE_POWER_DBM:.0f} dBm)",
+        ),
+        (
+            reference_uav,
+            "darkorange",
+            "--",
+            f"Average UAVs — -12 deg tilt, full BS power ({REFERENCE_POWER_DBM:.0f} dBm)",
+        ),
     ]
-    for ax, title, optimized_cdf, reference_cdf in panels:
+    for cdf, color, linestyle, label in curves:
         ax.plot(
             THROUGHPUT_GRID,
-            optimized_cdf,
-            color="darkorchid",
-            linestyle="-",
-            linewidth=2.4,
-            label="Algorithm 3 optimized tilt",
+            cdf,
+            color=color,
+            linestyle=linestyle,
+            linewidth=2.3,
+            label=label,
         )
-        ax.plot(
-            THROUGHPUT_GRID,
-            reference_cdf,
-            color="darkorange",
-            linestyle="--",
-            linewidth=2.2,
-            label=f"-12 deg tilt, full BS power ({REFERENCE_POWER_DBM:.0f} dBm)",
-        )
-        ax.set_xlim(0.0, 50.0)
-        ax.set_ylim(0.0, 1.0)
-        ax.set_xlabel("Throughput (Mbps)", fontsize=20)
-        ax.set_title(title, fontsize=20)
-        ax.tick_params(axis="both", which="major", labelsize=20)
-        ax.grid(True, alpha=0.3)
-        ax.legend(fontsize=17.5, loc="lower right", framealpha=0.95)
-    axes[0].set_ylabel("Average CDF", fontsize=20)
+    ax.set_xlim(0.0, 50.0)
+    ax.set_ylim(0.0, 1.0)
+    ax.set_xlabel("Throughput (Mbps)", fontsize=20)
+    ax.set_ylabel("Average CDF", fontsize=20)
+    ax.set_title("Equal-weight average across Corridors 1 and 2", fontsize=20)
+    ax.tick_params(axis="both", which="major", labelsize=20)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=17.5, loc="lower right", framealpha=0.95)
+    fig.tight_layout()
     fig.tight_layout()
     fig.savefig(OUTPUT_EPS, format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
     fig.savefig(OUTPUT_PNG, dpi=150, bbox_inches="tight", pad_inches=0.0)
