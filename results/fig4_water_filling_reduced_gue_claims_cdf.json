@@ -327,6 +327,16 @@
   "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
   "integer_prb_allocation": true,
   "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
+  "antenna_power_scenarios": {
+    "optimized": "Algorithm 3 optimized tilts with the configured full BS transmit power",
+    "minus_12_full_power": "all BS tilts fixed at -12 degrees and all BSs transmit at 43.0 dBm"
+  },
+  "mean_throughput_mbps_minus_12_full_power": {
+    "Corridor 1 GUEs": 38.75583944352867,
+    "Corridor 1 UAVs": 0.773596233796301,
+    "Corridor 2 GUEs": 24.10382868015195,
+    "Corridor 2 UAVs": 0.4221511300432193
+  },
   "outputs": [
     "results/fig4_water_filling_reduced_gue_claims_cdf.png",
     "results/fig4_water_filling_reduced_gue_claims_cdf.eps"
