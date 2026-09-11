@@ -11,12 +11,13 @@ Allocation is performed independently at each serving BS with its fixed
 275-PRB budget. When claims fit, surplus PRBs are shared across all user types
 in descending claim order, proportionally to their claims; overloads still use
 the weighted Talmudic fallback. The continuous result is floored to integer
-PRBs, matching the repository's discrete-allocation behavior. The final figure remains
-title-free and pools the resulting GUE and UAV throughput samples by corridor
-into four curves.
+PRBs, matching the repository's discrete-allocation behavior. The final figure remains title-free and compares the optimized-tilt GUE/UAV
+curves with a 3GPP-style fully-downtilted reference at the configured -45
+degree tilt, using identical Monte Carlo channel draws for both tilt cases.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import sys
@@ -40,6 +41,7 @@ from config import (
     PRB_COUNT,
     UAV_CORRIDOR_MIN_RATES,
     UAV_SHADOW_STD,
+    TILT_MIN,
 )
 from func.helper import empirical_cdf
 from fig4_gue_unsatisfied_height import make_reference_state
@@ -54,6 +56,11 @@ OPTIMIZATION_JSON = os.path.join(
 )
 
 # Selected by optimize_fig4_water_filling_config.py.
+# In the repository's convention, negative tilt is down-tilt. The 3GPP
+# fully-downtilted comparison therefore uses the configured lower bound.
+FULL_DOWNTILT_DEG = -45.0
+FULL_DOWNTILT_RAD = TILT_MIN
+
 OPTIMIZED_CONFIG = {
     "gue_count_c1": 8,
     "gue_count_c2": 8,
@@ -339,18 +346,59 @@ def pool_corridor_rates(rates, serving_bs_ids, corridor_id):
     }
 
 
-def plot_cdf(pooled_rates):
-    """Create the title-free four-curve CDF."""
+def plot_cdf(pooled_rates, fully_downtilted_rates):
+    """Compare optimized tilts with the 3GPP full-downtilt reference."""
     fig, ax = plt.subplots(figsize=(10.5, 6.8))
-    curve_styles = [
+    optimized_styles = [
         ("Corridor 1 GUEs", dict(color="darkorchid", linestyle="-", linewidth=2.2)),
         ("Corridor 1 UAVs", dict(color="darkorchid", linestyle="--", linewidth=2.2)),
         ("Corridor 2 GUEs", dict(color="darkorange", linestyle="-", linewidth=2.2)),
         ("Corridor 2 UAVs", dict(color="darkorange", linestyle="--", linewidth=2.2)),
     ]
-    for key, style in curve_styles:
+    reference_styles = [
+        (
+            "Corridor 1 GUEs",
+            dict(
+                color="darkorchid",
+                linestyle=":",
+                linewidth=1.9,
+                label=f"Corridor 1 GUEs (3GPP full downtilt, {FULL_DOWNTILT_DEG:.0f} deg)",
+            ),
+        ),
+        (
+            "Corridor 1 UAVs",
+            dict(
+                color="darkorchid",
+                linestyle="-.",
+                linewidth=1.9,
+                label=f"Corridor 1 UAVs (3GPP full downtilt, {FULL_DOWNTILT_DEG:.0f} deg)",
+            ),
+        ),
+        (
+            "Corridor 2 GUEs",
+            dict(
+                color="darkorange",
+                linestyle=":",
+                linewidth=1.9,
+                label=f"Corridor 2 GUEs (3GPP full downtilt, {FULL_DOWNTILT_DEG:.0f} deg)",
+            ),
+        ),
+        (
+            "Corridor 2 UAVs",
+            dict(
+                color="darkorange",
+                linestyle="-.",
+                linewidth=1.9,
+                label=f"Corridor 2 UAVs (3GPP full downtilt, {FULL_DOWNTILT_DEG:.0f} deg)",
+            ),
+        ),
+    ]
+    for key, style in optimized_styles:
         x, y = empirical_cdf(pooled_rates[key])
         ax.plot(x, y, label=key, **style)
+    for key, style in reference_styles:
+        x, y = empirical_cdf(fully_downtilted_rates[key])
+        ax.plot(x, y, **style)
     ax.set_xlim(0, 50)
     ax.set_ylim(0, 1)
     ax.set_xlabel("Throughput (Mbps)", fontsize=20)
@@ -407,6 +455,10 @@ def main():
         corridor_id=1,
         gue_count=OPTIMIZED_CONFIG["gue_count_c2"],
     )
+    # Use identical channel random draws for the optimized and reference curves
+    # so the comparison isolates the antenna-tilt configuration.
+    simulation_rng_state = copy.deepcopy(umac.rng.bit_generator.state)
+    optimized_tilts = [bs.theta for bs in umac.basestations]
     rates_c1 = simulate_pool(
         umac, uavs, selected_c1, serving_c1, corridor_id=0,
         config=OPTIMIZED_CONFIG,
@@ -419,7 +471,25 @@ def main():
         **pool_corridor_rates(rates_c1, serving_c1, corridor_id=0),
         **pool_corridor_rates(rates_c2, serving_c2, corridor_id=1),
     }
-    plot_cdf(pooled_rates)
+
+    for bs in umac.basestations:
+        bs.theta = FULL_DOWNTILT_RAD
+    umac.rng.bit_generator.state = copy.deepcopy(simulation_rng_state)
+    downtilted_c1 = simulate_pool(
+        umac, uavs, selected_c1, serving_c1, corridor_id=0,
+        config=OPTIMIZED_CONFIG,
+    )
+    downtilted_c2 = simulate_pool(
+        umac, uavs, selected_c2, serving_c2, corridor_id=1,
+        config=OPTIMIZED_CONFIG,
+    )
+    fully_downtilted_rates = {
+        **pool_corridor_rates(downtilted_c1, serving_c1, corridor_id=0),
+        **pool_corridor_rates(downtilted_c2, serving_c2, corridor_id=1),
+    }
+    for bs, theta in zip(umac.basestations, optimized_tilts):
+        bs.theta = theta
+    plot_cdf(pooled_rates, fully_downtilted_rates)
 
     optimization = {}
     if os.path.exists(OPTIMIZATION_JSON):
@@ -467,6 +537,14 @@ def main():
         "surplus_policy": "when claims fit, all user types share surplus in proportion to claims ordered from highest to lowest claim, subject to UAV maximum caps",
         "integer_prb_allocation": True,
         "curve_definition": "GUE samples pooled across serving BSs within each corridor; UAV samples pooled by corridor",
+        "antenna_tilt_scenarios": {
+            "optimized": "Algorithm 3 optimized tilts",
+            "3gpp_full_downtilt": f"all serving and interfering BS tilts fixed at {FULL_DOWNTILT_DEG:.0f} degrees",
+        },
+        "mean_throughput_mbps_fully_downtilted": {
+            key: float(np.mean(values))
+            for key, values in fully_downtilted_rates.items()
+        },
         "outputs": [
             os.path.relpath(OUTPUT_PNG, ROOT),
             os.path.relpath(OUTPUT_EPS, ROOT),
