@@ -222,7 +222,7 @@ def plot_allocation(data):
     ax.set_ylabel("PRBs", fontsize=18)
     ax.tick_params(axis="both", which="major", labelsize=18)
     ax.set_ylim(0, max(float(np.max(claims)), float(np.max(equal_split))) * 1.25)
-    ax.legend(fontsize=17, loc="upper right")
+    ax.legend(fontsize=16.5, loc="upper right")
     ax.grid(axis="y", linestyle="--", alpha=0.5)
     fig.tight_layout()
     fig.savefig(OUTPUT_EPS, format="eps", dpi=300, bbox_inches="tight", pad_inches=0.0)
