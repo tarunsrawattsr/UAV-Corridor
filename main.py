@@ -314,8 +314,7 @@ for corridor_id, corridor in enumerate(umac.corridors):
 
 h_bs = Line2D([0], [0], marker="o", color="w", markerfacecolor="black",
               markeredgecolor="black", markersize=10, label="BS sites")
-h_c1 = patches.Patch(facecolor=C1_COLOR, edgecolor=C1_COLOR, alpha=0.4)
-h_c2 = patches.Patch(facecolor=C2_COLOR, edgecolor=C2_COLOR, alpha=0.4)
+
 
 ax.set_xlim(-1200, 1200)
 ax.set_ylim(-1200, 1200)
@@ -324,8 +323,8 @@ ax.set_xlabel("x (m)", fontsize=FS_LABEL)
 ax.set_ylabel("y (m)", fontsize=FS_LABEL)
 ax.tick_params(axis="both", which="major", labelsize=FS_TICK)
 ax.grid(alpha=0.3)
-ax.legend(handles=[h_bs, (h_c1, h_c2)],
-          labels=["BS sites", "UAV Corridors"],
+ax.legend(handles=[h_bs],
+          labels=["BS sites"],
           loc="upper right", bbox_to_anchor=(1.0, 1.0),
           fontsize=FS_LEGEND, framealpha=0.95, borderaxespad=0.0,
           handler_map={tuple: HandlerTuple(ndivide=None)})
